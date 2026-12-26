@@ -350,3 +350,8 @@ screen, month names, and what add-ons print (they have their own settings).
 | 806 | APP_GONE | function 101: \|&1 = the file |
 | 807 | APP_NO_VIEW | function 101 |
 | 808 | NS_KEYS | under a node message (472) from a caller: keys, in this order: reply, chat. Enter always goes on |
+| 809 | MA_HEAD | the message areas with numbers (`areas list`): over the list; a theme's screen SA_HEAD goes first |
+| 810 | MA_ROW | one area: \|&1 number, \|&2 name, \|&3 the mark for new mail |
+| 812 | ASK_YES_BAR | Yes/No questions as a lightbar: the text while Yes is picked (Mystic's 316). Both 812 and 813 empty (the default): prompts 010 / 011. Both have to be the same width; `\|ANname\|` in it makes it move |
+| 813 | ASK_NO_BAR | the same while No is picked (Mystic's 317) |
+| 811 | MA_ASK | under the list; a theme's screen SA_ASK goes first |

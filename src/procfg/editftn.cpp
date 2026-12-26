@@ -2067,6 +2067,11 @@ edit_pbx_menu()
       { "QWKE mail packets"          , "QWKE"          , K_CHOICE, 0, "Off", onOff },
       { "Lines in a signature"       , "SignatureLines", K_STR, 2, "5", NULL },
    };
+   static const char *areaStyles[] = { "Index", "List", NULL };
+   static const Item areaList[] = {
+      { "Style"                      , "AreaList"      , K_CHOICE, 0, "Index", areaStyles },
+      { "Columns in the list (1, 2)" , "AreaColumns"   , K_STR, 1, "2", NULL },
+   };
    static const Item bbslink[] = {
       { "System code (SysCode)"      , "SysCode"     , K_STR, 40, "", NULL },
       { "Auth code (AuthCode)"       , "AuthCode"    , K_STR, 40, "", NULL },
@@ -2234,14 +2239,17 @@ edit_pbx_menu()
             { 'T', 6, 6, "     Two-factor, invisible logon" },
             { 'M', 6, 6, "     Matrix login" },
             { 'C', 6, 6, "     Callers' settings: the defaults" },
+            { 'B', 6, 6, "     Message area list" },
             { 0, 0, 0, NULL }
          };
-         int k = pickMenu(lg, "Login", 38, 14, 76, 18);
+         int k = pickMenu(lg, "Login", 38, 14, 76, 19);
          if(k < 1) break;
          Ini ini;
          ini.load("PBX.INI");
          if(k == 2) saved(ini, editItems(ini, "Matrix", "Matrix login (PBX.INI [Matrix])", matrix, sizeof matrix / sizeof *matrix,
                               "A menu before the name is asked.  Functions 95-97.  Blank: no password"));
+         if(k == 4) saved(ini, editItems(ini, "Messages", "Message area list (PBX.INI [Messages])", areaList, sizeof areaList / sizeof *areaList,
+                              "Menu function 82 \"areas\".  Index: bar, MSG_INDEX.INI.  List: numbers"));
          if(k == 3) saved(ini, editItems(ini, "Callers", "Callers' settings (PBX.INI [Callers])", callers, sizeof callers / sizeof *callers,
                               "For callers who never changed them.  They do that with menu function 94"));
          if(k == 1)

@@ -72,7 +72,7 @@ character C, `|PD` a space each side.  `|$D##C` / `|$X##C` repeat C
 | | |
 |-|-|
 | `|CL` clear screen, `|CR` new line, `|NL` new line only when the cursor isn't at column 1 (PB-X's own), `|BS` backspace | `|BE` beep, `|DE` half-second delay |
-| `|PA` "press Enter" pause, `|PN` / `|PE` wait for Enter | `|PB` empty the keyboard buffer |
+| `|PA` "press Enter" pause, `|PN` wait for any key, `|PE` for Enter | `|PB` empty the keyboard buffer |
 | `|PI` a `|`, `|CHx` the character x, `|HXnn` the byte nn (hex) | `|XX` nothing |
 | `|SA` / `|RA` save / restore the colour | `|SS` / `|RS` save / restore the cursor |
 | `|RP##` the More line counter | `|-Y` / `|-N` the next Yes/No defaults to Yes / No |
@@ -227,6 +227,8 @@ same version (src/pb2/pbx_version.h).  ProBoard's own version number
 ## Where the "press Enter" pause goes
 
 Prompt 006 is printed at the cursor. To put it on a line of its own in the middle, as Mystic's rcspause does, start it with `|NL|[X33` in the theme's language file: `"|NL|[X33\07[ \04PRESS ENTER\07 ]"`.
+
+To make it move as Mystic's rcspause does: put `RCSPAUSE.ANM` in the theme's TXTFILES and give prompt 006 the flags 2 (no colours of its own, so the background stays): `006 _S_PRESS_ENTER_TO_CONTINUE 7 15 0 2 "" "|NL|ANRCSPAUSE|"`. For Yes/No questions as a lightbar see prompts 812 and 813 in PROMPTS.md.
 
 ## File listings: V = view
 

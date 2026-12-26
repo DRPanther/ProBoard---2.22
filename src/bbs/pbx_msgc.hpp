@@ -29,7 +29,9 @@ std::vector<std::string> pbx_mc_text(Message& m, bool kludges, int width);
 void pbx_mc_copy(Message& m, int toArea, bool move);
 void pbx_mc_areas();
 void pbx_mc_open_area(int area, bool noIndex);       /* the area index opens an area's messages */
-void pbx_mc_area_index();                            /* pbx_msgc_areas.cpp: MSG_INDEX */
+void pbx_mc_area_index(const std::string& style);   /* "list", "index", "" = the setting */
+void pbx_mc_search_areas(const std::vector<int>& areas, const std::string& text);
+//                          /* pbx_msgc_areas.cpp: MSG_INDEX */
 
 /* pbx_msged2.cpp: posting and the built-in editor */
 void pbx_mc_post(int area, Message *replyTo);        /* asks To / Subject, edits, saves */

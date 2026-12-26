@@ -958,13 +958,15 @@ static void doMandatory()
    pbx_mc_cls();
 }
 
-static void doScan(int scope, bool toMeOnly, const std::string& search)
+/* only: just these areas (scope 2) */
+static void doScan(int scope, bool toMeOnly, const std::string& search, const std::vector<int> *only = nullptr)
 {
    bool any = false;
    int group = user.msgGroup;
    std::string find = lower(search);
    for(int a = 1; a <= MsgArea::highAreaNum(); a++)
    {
+      if(only && std::find(only->begin(), only->end(), a) == only->end()) continue;
       Center c;
       if(!c.ma.read(a) || !pbx_mc_can_read(c.ma)) continue;
       if(scope == 1 && !pbx_mc_in_group(c.ma, group)) continue;
@@ -1003,6 +1005,8 @@ static void doScan(int scope, bool toMeOnly, const std::string& search)
    if(!any) { io << (search.empty() ? S_MC_NO_NEW : S_MC_NOTHING_FOUND); io << S_PRESS_ENTER_TO_CONTINUE; }
    pbx_mc_cls();
 }
+
+void pbx_mc_search_areas(const std::vector<int>& areas, const std::string& text) { doScan(2, false, text, &areas); }
 
 /* 82 setread: every area's last-read pointer to a date, or to the end */
 static void doSetRead()
@@ -1071,7 +1075,7 @@ void pbx_mc_open_area(int area, bool noIndex) { openArea(area, true, noIndex); }
 
 void pbx_mc_areas()
 {
-   pbx_mc_area_index();
+   pbx_mc_area_index("");
 }
 
 void pbx_msgcenter(char *data)
@@ -1128,7 +1132,7 @@ void pbx_msgcenter(char *data)
    }
    else if(mode == "groups") doGroups();
    else if(mode == "setread") doSetRead();                  /* Mystic: set all last-read pointers */
-   else if(mode == "areas") pbx_mc_areas();
+   else if(mode == "areas") pbx_mc_area_index(d.find(' ') == std::string::npos ? "" : trim(d.substr(d.find(' '))));   /* areas list / areas index */
    else if(mode == "post") pbx_mc_post(area, nullptr);
    else LOG("Message center: unknown mode \"%s\"", mode.c_str());
 }

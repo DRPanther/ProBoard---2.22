@@ -1216,7 +1216,7 @@ pbx_mci(const char *s, bool file)
       if(!strchr(S_PRESS_ENTER_TO_CONTINUE, '\t')) io.wait('\r');
       io << "\r\n"; pbx_paused = true; return 3;
    }
-   if(a == 'P' && b == 'N') { io.wait('\r'); return 3; }
+   if(a == 'P' && b == 'N') { pbx_mc_key(); pbx_paused = true; return 3; }          /* any key, as Mystic; a help screen that did this has waited */
 
    /* Renegade-style theme colours |T0-|T9 (PBX.INI [Codes] ThemeColors) */
    if(a == 'T' && isdigit(b))

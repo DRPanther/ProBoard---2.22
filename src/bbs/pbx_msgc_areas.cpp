@@ -11,9 +11,14 @@
  * str13 (browse prompt), str15 (group divider), str16 (calculating), str25.
  * Line fields: &1 area name, &2 network (echo tag), &3 total, &4 new,
  * &5 last post date, &6 tagged areas, &7 scan on/off, &8 new to you.
- * Keys: arrows / PgUp / PgDn / Home / End move, Enter as action_mode says,
- * Space tags, Ctrl-V view mode (all / subscribed / unsubscribed), S toggles
- * the new scan of the area, N next area with new messages, ? help, Q / Esc quit.
+ * Keys, as Mystic: arrows / PgUp / PgDn / Home / End move, Enter as action_mode
+ * says, typing searches (Ctrl-A again, Ctrl-Y or moving ends it), Tab tags,
+ * Ctrl-S / Ctrl-U new scan on / off, Ctrl-V view mode, Ctrl-P post, Ctrl-C catch
+ * up, Ctrl-F search the messages, Ctrl-N next area with new messages, Ctrl-R
+ * count again, Ctrl-Z or ? help, Esc quit.
+ *
+ * The other list of areas is Mystic's "Message Base Listing" (its command MA):
+ * numbers in two columns and a question; PBX.INI [Messages] AreaList chooses.
  *
  * Copyright (C) 2026 PB-X contributors.  GPL 3.
  */
@@ -26,12 +31,16 @@
 #include <cstdlib>
 #include <cctype>
 #include <algorithm>
+#include <tswin.hpp>
 #include "proboard.hpp"
 #include "pbx_areaorder.hpp"
 #include "pbx_lang.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_msgc_ini.hpp"
+#include "pbx_browse.hpp"
+#include "pbx_prompt.hpp"
+#include "pbx_settings.hpp"
 
 static std::string lowerS(std::string s) { for(char& c : s) c = char(tolower((unsigned char)c)); return s; }
 static std::string trimS(std::string s)
@@ -142,6 +151,7 @@ namespace
 struct AreaRow
 {
    int area = 0;                 /* 0: a group divider */
+   bool gap = false;             /* ... or the empty line above it */
    std::string name, net, last;
    long total = 0, fresh = 0, toyou = 0;
    int group = 0;
@@ -174,8 +184,61 @@ std::string groupName(int g)
 }
 }
 
-void pbx_mc_area_index()
+/* Mystic's "Message Base Listing": the areas of the caller's group with a number,
+   in columns, then a question.  The one chosen becomes the current area.
+   Screens SA_HEAD and SA_ASK of the theme, or prompts 809 and 811; a line is 810 */
+static void area_list()
 {
+   PbxSettings st;
+   st.load(syspath);
+   const int width = pbx_mc_cols();
+   int columns = atoi(st.get("Messages", "AreaColumns", "2").c_str());
+   if(columns < 1 || width < 80) columns = 1;
+   if(columns > 2) columns = 2;
+   std::vector<int> areas;
+   for(int i : pbx_msgareas_by_name())
+   {
+      MsgArea ma;
+      if(ma.read(i) && ma.name[0] && pbx_mc_can_read(ma) && pbx_mc_in_group(ma, user.msgGroup)) areas.push_back(i);
+   }
+   for(bool list = true;;)
+   {
+      if(list)
+      {
+         if(!pbx_mc_screen("SA_HEAD")) { pbx_mc_cls(); io << S_MA_HEAD; }
+         linecounter(std::max(1, SCREEN.getY() - 1));
+         int col = 0;
+         bool quit = false;
+         for(size_t i = 0; i < areas.size() && !quit; i++)
+         {
+            MsgArea ma;
+            if(!ma.read(areas[i])) continue;
+            pbx_mc_info({ std::to_string(i + 1), (char *)ma.name, ma.lastRead(user_recnr) < ma.highMsg() ? (char *)S_NEWMAIL_MARK : " " });
+            pbx_show_fields(S_MA_ROW);
+            if(++col == columns) { col = 0; io << "\r\n"; quit = linecounter(); }
+         }
+         if(col) io << "\r\n";
+         linecounter(0);
+         list = false;
+      }
+      if(showansasc((char *)"SA_ASK", NULL) == ANS_NOFILE) io << S_MA_ASK;
+      std::string a = trimS(pbx_mc_ask("", 5, ""));
+      if(a.empty()) return;
+      if(a[0] == '?' || toupper((unsigned char)a[0]) == 'L') { list = true; continue; }
+      int n = atoi(a.c_str());
+      if(n > 0 && n <= int(areas.size())) { user.msgArea = uint16_t(areas[size_t(n - 1)]); return; }
+      io << S_MC_AREA_NO_ACCESS;
+   }
+}
+
+/* style: "list", "index" or empty = PBX.INI [Messages] AreaList */
+void pbx_mc_area_index(const std::string& style)
+{
+   {
+      std::string w = lowerS(style);
+      if(w != "list" && w != "index") { PbxSettings st; st.load(syspath); w = lowerS(st.get("Messages", "AreaList", "Index")); }
+      if(w == "list" || (!ansi_mode && !avatar)) { area_list(); return; }
+   }
    PbxIni ini;
    ini.load("MSG_INDEX.INI");
    std::string screen = ini.get("info", "display_file", "msg_index");
@@ -186,6 +249,19 @@ void pbx_mc_area_index()
    bool newTop = ini.flag("options", "new_at_top", true);
    bool snap = ini.flag("options", "snap_new", true);
    bool sortName = ini.flag("options", "sort", true);
+   const bool gaps = ini.flag("options", "show_gaps", false);
+   std::set<int> notGroups;                                  /* exclude_groups = 1,7 */
+   {
+      std::string x = ini.get("options", "exclude_groups", "");
+      for(size_t p = 0; p < x.size();)
+      {
+         int g = atoi(x.c_str() + p);
+         if(g > 0) notGroups.insert(g);
+         p = x.find(',', p);
+         if(p == std::string::npos) break;
+         p++;
+      }
+   }
    std::string dfmt = ini.get("options", "date_format", "DD NNN YYYY");
    std::string scanOn = ini.get("options", "scan_on", "ON"), scanOff = ini.get("options", "scan_off", "OFF");
    /* Enter on an area, as Mystic: 0 read it, 1 make it the current area and go
@@ -203,6 +279,11 @@ void pbx_mc_area_index()
    int x1 = 3, y1 = 5, x2 = 78, y2 = 18, at = -1;
    ini.coord("Coord1", x1, y1, at);
    ini.coord("Coord2", x2, y2, at);
+   int sx = 0, sy = 0, sa = 15;                              /* what is typed to search */
+   ini.coord("Coord3", sx, sy, sa);
+   PbxPercent pct;
+   pct.load(ini, "percent", 79, 5, 14);
+   std::string find;
    auto str = [&](int n, const char *def) { return ini.get("prompts", (std::string("str") + std::to_string(n)).c_str(), def); };
    std::set<int> tagged;
 
@@ -224,6 +305,8 @@ void pbx_mc_area_index()
          r.area = a;
          r.name = ma.name;
          r.net = ma.tag;
+         r.group = ma.allGroups ? 0 : ma.groups[0];
+         if(notGroups.count(r.group)) continue;
          r.total = ma.numMsgs();
          long lr = ma.lastRead(user_recnr), hi = ma.highMsg();
          if(hi > lr)
@@ -237,8 +320,13 @@ void pbx_mc_area_index()
             }
          }
          Message last;
-         if(hi > 0 && last.read(hi, a)) r.last = fmtDate(last.postDate, dfmt);
-         r.group = ma.allGroups ? 0 : ma.groups[0];
+         if(r.total > 0 && hi > 0)
+         {
+            bool ok = last.read(hi, a);
+            if(!ok) { std::vector<long> nums = pbx_mc_numbers(a); ok = !nums.empty() && last.read(nums.back(), a); }   /* the newest was deleted */
+            if(ok) r.last = fmtDate(last.postDate, dfmt);
+         }
+         if(r.last.empty()) r.last = std::string(fmtDate(Date(TODAY), dfmt).size(), ' ');   /* wipes what was on the line */
          byGroup[divs ? r.group : 0].push_back(r);
       }
       std::vector<int> order = pbx_groups_by_name(false);      /* the groups by name; the areas of every group last */
@@ -251,7 +339,13 @@ void pbx_mc_area_index()
          auto& v = g.second;
          if(sortName) std::stable_sort(v.begin(), v.end(), [](const AreaRow& a, const AreaRow& b) { return strcmpl((char *)a.name.c_str(), (char *)b.name.c_str()) < 0; });
          if(newTop) std::stable_sort(v.begin(), v.end(), [](const AreaRow& a, const AreaRow& b) { return (a.fresh > 0) > (b.fresh > 0); });
-         if(divs && byGroup.size() > 1) { AreaRow d; d.name = groupName(g.first); rows.push_back(d); }
+         if(divs && byGroup.size() > 1)
+         {
+            AreaRow d;
+            d.name = groupName(g.first);
+            if((gaps || d.name.empty()) && !rows.empty()) { AreaRow e; e.gap = true; rows.push_back(e); }
+            if(!d.name.empty()) rows.push_back(d);
+         }
          for(auto& r : v) rows.push_back(r);
       }
 
@@ -271,7 +365,7 @@ void pbx_mc_area_index()
       auto draw = [&](int i, int y, bool bar)
       {
          pbx_mc_goto(x1, y);
-         if(i < 0 || i >= int(rows.size())) { io << "\x1b[0m"; io << (char *)str(25, "").c_str(); if(!tmpl) io.clreol(); return; }
+         if(i < 0 || i >= int(rows.size()) || rows[size_t(i)].gap) { io << "\x1b[0m"; io << (char *)str(25, "").c_str(); if(!tmpl) io.clreol(); return; }
          AreaRow& r = rows[size_t(i)];
          if(!r.area)
          {
@@ -297,6 +391,16 @@ void pbx_mc_area_index()
          if(!tmpl) io.clreol();
       };
 
+      auto searching = [&]()                                       /* str14 while something is typed, else str13 */
+      {
+         io << (char *)str(find.empty() ? 13 : 14, "").c_str();
+         if(!sx || !tmpl) return;
+         pbx_mc_goto(sx, sy);
+         io.fullcolor(byte(sa < 0 ? 15 : sa));
+         pbx_mc_raw(find + std::string(size_t(std::max(0, std::min(20, pbx_mc_cols() - sx) - int(find.size()))), ' '));
+         io << "\x1b[0m";
+      };
+      find.clear();
       bool redraw = true, rebuild = false;
       while(!rebuild)
       {
@@ -305,9 +409,9 @@ void pbx_mc_area_index()
          if(redraw) { for(int r = 0; r < height; r++) draw(top + r, y1 + r, top + r == sel); redraw = false; }
          pbx_mc_info({ "", "", "", "", "", std::to_string(tagged.size()) });
          io << (char *)str(17, "").c_str();
+         if(tmpl) pct.draw(sel, int(rows.size()));
          pbx_mc_goto(1, pbx_mc_rows());
          int k = pbx_mc_key();
-         int ku = k < 256 ? toupper(k) : k;
          int old = sel;
          auto step = [&](int d)
          {
@@ -319,17 +423,40 @@ void pbx_mc_area_index()
                if(rows[size_t(s)].area) { sel = s; return; }
             }
          };
+         auto here = [&]() { return sel >= 0 && sel < int(rows.size()) ? rows[size_t(sel)].area : 0; };
+         auto which = [&]() { std::vector<int> w; if(tagged.empty()) w.push_back(here()); else w.assign(tagged.begin(), tagged.end()); return w; };
+         auto sure = [&](int n, const char *def, size_t count)
+         {
+            pbx_mc_info({ std::to_string(count) });
+            io << (char *)str(n, def).c_str();
+            return bool(io.ask(0));
+         };
+         auto look = [&](const std::string& what, int from)          /* the next area with that in its name */
+         {
+            std::string w = lowerS(what);
+            for(size_t n = rows.size(), i = 0; i < n; i++)
+            {
+               size_t at2 = (size_t(from) + i) % n;
+               if(rows[at2].area && lowerS(rows[at2].name).find(w) != std::string::npos) { sel = int(at2); return true; }
+            }
+            return false;
+         };
+         if(!find.empty() && (k == MK_UP || k == MK_DOWN || k == MK_PGUP || k == MK_PGDN || k == MK_LEFT || k == MK_RIGHT || k == MK_HOME || k == MK_END))
+         {
+            find.clear();                                            /* moving ends the search */
+            searching();
+         }
          if(k == MK_UP) step(-1);
          else if(k == MK_DOWN) step(1);
          else if(k == MK_PGUP || k == MK_LEFT) { for(int i = 0; i < height; i++) step(-1); if(top > 0) { top = std::max(0, top - height); redraw = true; } }
          else if(k == MK_PGDN || k == MK_RIGHT) { for(int i = 0; i < height; i++) step(1); const int last = std::max(0, int(rows.size()) - height); if(top < last) { top = std::min(last, top + height); redraw = true; } }
          else if(k == MK_HOME) { sel = 0; if(!rows.empty() && !rows[0].area) step(1); }
          else if(k == MK_END) { sel = int(rows.size()) - 1; if(sel >= 0 && !rows[size_t(sel)].area) step(-1); }
-         else if(k == 'q' || k == 'Q' || k == MK_ESC) { pbx_mc_cls(); return; }
-         else if(k == '?') { pbx_mc_help(help.c_str()); rebuild = true; }
-         else if(k == ' ' && action == 0 && sel < int(rows.size()) && rows[size_t(sel)].area)
+         else if(k == MK_ESC) { if(find.empty()) { pbx_mc_cls(); return; } find.clear(); searching(); }
+         else if(k == 26 || k == '?') { pbx_mc_help(help.c_str()); rebuild = true; }
+         else if(k == 9 && action == 0 && here())
          {
-            int a = rows[size_t(sel)].area;
+            int a = here();
             if(tagged.count(a)) tagged.erase(a); else tagged.insert(a);
             step(1);
             redraw = true;
@@ -346,15 +473,62 @@ void pbx_mc_area_index()
             if(c == 'A') view = 0; else if(c == 'S') view = 1; else if(c == 'U') view = 2;
             rebuild = true;
          }
-         else if((ku == 'S' || (k == 13 && action >= 2)) && sel < int(rows.size()) && rows[size_t(sel)].area)
+         else if((k == 19 || k == 21 || (k == 13 && action >= 2)) && here())      /* Ctrl-S on, Ctrl-U off; Enter: the other way */
          {
-            std::vector<int> which;
-            if(tagged.empty()) which.push_back(rows[size_t(sel)].area); else which.assign(tagged.begin(), tagged.end());
-            for(int a : which) user.combinedBoards.toggle(a);
-            tagged.clear();
+            std::vector<int> w = which();
+            if(k == 13 || w.size() == 1 || sure(k == 19 ? 22 : 23, k == 19 ? "|#Y#2#10#Confirm#Add |&1 base(s) to subscription list?#" : "|#Y#2#10#Confirm#Remove |&1 base(s) from subscription list?#", w.size()))
+            {
+               for(int a : w)
+                  if(k == 13 || user.combinedBoards.connected(a) != (k == 19)) user.combinedBoards.toggle(a);
+               tagged.clear();
+               if(k != 13 && view != 0) { stay = here(); rebuild = true; }
+            }
             redraw = true;
          }
-         else if(ku == 'N') { for(size_t i = size_t(sel) + 1; i < rows.size(); i++) if(rows[i].area && rows[i].fresh) { sel = int(i); break; } }
+         else if(k == 16 && here())                                /* Ctrl-P */
+         {
+            stay = here();
+            pbx_mc_post(stay, nullptr);
+            rebuild = true;
+         }
+         else if(k == 3 && here())                                 /* Ctrl-C: catch up */
+         {
+            std::vector<int> w = which();
+            if(sure(24, "|#Y#2#10#Confirm#Catch up new message stats for |&1 base(s)?#", w.size()))
+            {
+               for(int a : w) { MsgArea ma; if(ma.read(a)) ma.setLastRead(user_recnr, ma.highMsg()); }
+               tagged.clear();
+               stay = here();
+               rebuild = true;
+            }
+            redraw = true;
+         }
+         else if(k == 6 && here())                                 /* Ctrl-F */
+         {
+            std::vector<int> w = which();
+            stay = here();
+            pbx_mc_cls();
+            std::string what = trimS(pbx_mc_ask(ini.get("prompts", "str29", "").empty() ? (char *)S_MC_SEARCH_FOR : (char *)str(29, "").c_str(), 60, ""));
+            if(!what.empty()) pbx_mc_search_areas(w, what);
+            rebuild = true;
+         }
+         else if(k == 18) { stay = here(); rebuild = true; }        /* Ctrl-R */
+         else if(k == 14)                                          /* Ctrl-N: the next with new messages, round and round */
+         {
+            for(size_t n = rows.size(), i = 1; i <= n; i++)
+            {
+               size_t at2 = (size_t(sel) + i) % n;
+               if(rows[at2].area && rows[at2].fresh) { sel = int(at2); break; }
+            }
+         }
+         else if(k == 25) { find.clear(); searching(); }             /* Ctrl-Y */
+         else if(k == 1) { if(!find.empty()) look(find, sel + 1); }  /* Ctrl-A */
+         else if(k == 8 || k == 127) { if(!find.empty()) { find.pop_back(); if(!find.empty()) look(find, sel); searching(); } }
+         else if(k >= 32 && k < 256)
+         {
+            std::string f2 = find + char(k);
+            if((k != 32 || !find.empty()) && f2.size() <= 20 && look(f2, sel)) { find = f2; searching(); }
+         }
          else if(k == 13 && sel < int(rows.size()) && rows[size_t(sel)].area)
          {
             user.msgArea = uint16_t(rows[size_t(sel)].area);
@@ -363,7 +537,7 @@ void pbx_mc_area_index()
             stay = user.msgArea;
             rebuild = true;
          }
-         if(sel != old && !redraw)
+         if(sel != old && !redraw && sel >= top && sel < top + height)   /* outside the box: the loop scrolls first */
          {
             if(old >= top && old < top + height) draw(old, y1 + old - top, false);
             draw(sel, y1 + sel - top, true);

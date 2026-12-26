@@ -1348,6 +1348,51 @@ fossilio::hangup()
    if(baud) fos_setdtr(port,0);
 }
 
+/* PB-X: Yes / No as a lightbar (Mystic's prompts 316 and 317): prompt 812 shows
+   Yes picked, 813 No.  Left, Right, Tab and Space change it, Enter takes it;
+   the letters (hotkeys of 010) answer at once.  -1 = no bar for this caller */
+static int
+ask_bar(int def)
+{
+   if(!ansi_mode || pbx_petscii || !*S_ASK_YES_BAR || !*S_ASK_NO_BAR) return -1;
+   const char *keys = def ? K_ASK_YES_NO : K_ASK_NO_YES;
+   if(strlen(keys) < 2) return -1;
+   io << " ";
+   int x = SCREEN.getX(), y = SCREEN.getY();
+   byte a = SCREEN.attrib();
+   int yes = def ? 1 : 0;
+   for(bool draw = true;;)
+   {
+      if(draw)
+      {
+         io << form("\x1b[%d;%dH", y, x);
+         io.fullcolor(a);
+         io << (yes ? S_ASK_YES_BAR : S_ASK_NO_BAR) << char(0xFF);
+         draw = false;
+      }
+      int k = pbx_mc_key();
+      if(k == 13) break;
+      if(k == MK_LEFT || k == MK_RIGHT || k == 9 || k == ' ') { yes = !yes; draw = true; continue; }
+      int c = k < 256 ? toupper(k) : 0;
+      if(c && (c == toupper((unsigned char)keys[0]) || c == toupper((unsigned char)keys[1])))
+      {
+         int want = c == toupper((unsigned char)keys[0]);
+         if(want != yes)
+         {
+            yes = want;
+            io << form("\x1b[%d;%dH", y, x);
+            io.fullcolor(a);
+            io << (yes ? S_ASK_YES_BAR : S_ASK_NO_BAR);
+         }
+         break;
+      }
+   }
+   pbx_anim_key();                                        /* a moving bar stands still now */
+   io.fullcolor(a);
+   io << char(0xFF);
+   return yes;
+}
+
 int
 fossilio::ask(int def)
 {
@@ -1362,6 +1407,8 @@ fossilio::ask(int def)
    pbx_yn_answer = -1;
    return ret;
  }
+
+ if((ret = ask_bar(def)) >= 0) return ret;   // PB-X
 
  if(def)
  {

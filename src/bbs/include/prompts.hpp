@@ -1249,5 +1249,15 @@
 #define K_APP_NO_VIEW pb_lang[ 807 ].hotkeys
 #define S_NS_KEYS pb_lang[ 808 ].s
 #define K_NS_KEYS pb_lang[ 808 ].hotkeys
+#define S_MA_HEAD pb_lang[ 809 ].s
+#define K_MA_HEAD pb_lang[ 809 ].hotkeys
+#define S_MA_ROW pb_lang[ 810 ].s
+#define K_MA_ROW pb_lang[ 810 ].hotkeys
+#define S_MA_ASK pb_lang[ 811 ].s
+#define K_MA_ASK pb_lang[ 811 ].hotkeys
+#define S_ASK_YES_BAR pb_lang[ 812 ].s
+#define K_ASK_YES_BAR pb_lang[ 812 ].hotkeys
+#define S_ASK_NO_BAR pb_lang[ 813 ].s
+#define K_ASK_NO_BAR pb_lang[ 813 ].hotkeys
 #define S_QUOTE_LINE                                         pb_lang[ 630 ].s
 #define K_QUOTE_LINE                                         pb_lang[ 630 ].hotkeys

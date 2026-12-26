@@ -28,7 +28,7 @@ Everything is outside the program, per theme (language):
 |---|---|
 | `read` | the read question (prompt 400: Forward / New / By you / Yours / Search / Quit), then the index |
 | `list` | the index of the area, on the first new message |
-| `areas` | the area index (MSG_INDEX) |
+| `areas` | the message areas: `areas index` = the area index with a bar (MSG_INDEX), `areas list` = Mystic's "Message Base Listing": numbers and a question; the one chosen becomes the current area. Without a word: PBX.INI `[Messages] AreaList` = Index (default) or List, `AreaColumns` 1 or 2 (pbxcfg: PB-X Settings, Login ...). The list shows the caller's group. Screens SA_HEAD and SA_ASK of the theme, or prompts 809-811 |
 | `groups` | numbered group list (prompts 434, 435) |
 | `personal` | for the login sequence: counts new messages to the caller in every area; with any, prompt 442 ("You have N new personal message(s). Read them now?", Yes = `scanme`); with none, nothing is shown |
 | `post` | To / Subject, then the editor (new netmail uses ProBoard's own questions for the address) |
@@ -62,7 +62,7 @@ filled in.  `|$X##C` now works in prompts too.
 
 * **Index**: Up, Down, Home, End; PgUp / Left / Ctrl-C a page back, PgDn / Right / Ctrl-R a page on; Enter reads; keys from prompt 430 (E write, J jump, A areas, G next area in a scan, Q quit, ? help); Esc quits.
 * **Reader**: Enter / Space page down, then the next message; after the last one the area is done: back to the menu (or the area index it came from), in a scan the next area; Up/Down scroll; keys from prompt 429 in this order: N next, P previous, A again, J jump, G next area (scan), I ignore the rest, T new scan on/off, H set last read here, L back to the index, [ ] thread back / forward, + next reply, R reply, D delete, E edit, F forward, M move (sysop), X export (sysop), K or V the header lines (kludges: MSGID, REPLY, PATH, SEEN-BY ...) on / off (sysop access to the area; V as in Mystic, unless the theme uses V for something else), Q quit, ? help. Right / Left = next / previous.  D, E, F only for the author or the sysop.  Esc: a pop-up of the commands the caller may use (prompts 431, 432).
-* **Area index** (MSG_INDEX.INI): Up / Down / Home / End, PgUp / Left and PgDn / Right turn the page, Enter as `action_mode` says, Space tags, S new scan on/off (tagged areas, or this one), N next area with new messages, Ctrl-V view (all / subscribed / unsubscribed, str21), ? help, Q / Esc quit.
+* **Area index** (MSG_INDEX.INI): Up / Down / Home / End, PgUp / Left and PgDn / Right turn the page, Enter as `action_mode` says, typing searches the names (Backspace, Ctrl-A next one, Ctrl-Y or moving ends it; the text at Coord3), Tab tags, Ctrl-S / Ctrl-U new scan on / off, Ctrl-V view (all / subscribed / unsubscribed, str21), Ctrl-P post, Ctrl-C catch up, Ctrl-F search the messages, Ctrl-N next area with new messages, Ctrl-R count again, Ctrl-Z or ? help, Esc quit. The same keys as Mystic since 26 Dec 2026 (before: Space, S, N and Q).
   `[Options]` in MSG_INDEX.INI, as in Mystic: `action_mode` = what Enter does
   on an area: `0` read it (default; it opens at the first new message, and
   after the last one or Quit the area index is back), `1` make it the current
@@ -70,7 +70,8 @@ filled in.  `|$X##C` now works in prompts too.
   (PB-X has one selection for both). With 1-3 there are no tags and no Ctrl-V.
   `no_index` = `true`: 0 goes straight to the message, without the list.
   `all_groups`, `view_mode`, `show_divs`, `new_at_top`, `snap_new`, `sort`,
-  `date_format`, `scan_on`, `scan_off` are used too. The older PB-X key
+  `date_format`, `scan_on`, `scan_off`, `show_gaps`, `exclude_groups` and the
+  `[Percent]` bar are used too. The older PB-X key
   `enter_action` = `list` / `menu` is the same as 0 / 1 and goes first.
 * **Editor**: arrows, Home, End, PgUp, PgDn, Ins, Del, Backspace, Enter, Ctrl-Y delete line, Ctrl-Q quote window (Up/Down, Enter or Space adds the line, Esc closes), Ctrl-Z save, Esc the str7 menu (Continue, Save, Abort, Quote, Help, change suBject).  The first quoted line adds prompt 427 ("On <date>, <name> said the following...") and quoted lines start with the author's initials (` CO> `).
 
