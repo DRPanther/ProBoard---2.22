@@ -258,6 +258,18 @@ std::vector<std::string> pbx_mc_text(Message& m, bool kludges, int width)
    }
    if(!line.empty()) push(line);
    while(!out.empty() && out.back().empty()) out.pop_back();
+   std::vector<std::string> sub;
+   if(kludges && m.msgBase()->readKludges(m, sub) && !sub.empty())   /* JAM keeps them out of the text */
+   {
+      std::vector<std::string> body;
+      body.swap(out);
+      auto tail = [](const std::string& s) { return !s.compare(0, 8, "SEEN-BY:") || !s.compare(0, 5, "PATH:") || !strnicmp(s.c_str(), "Via", 3); };
+      for(auto& k : sub) if(!tail(k)) push("\x01" + k);
+      if(!out.empty()) out.push_back("");
+      out.insert(out.end(), body.begin(), body.end());
+      bool gap = false;
+      for(auto& k : sub) if(tail(k)) { if(!gap) { out.push_back(""); gap = true; } push("\x01" + k); }
+   }
    return out;
 }
 
@@ -551,7 +563,8 @@ struct Center
             if(K('L')) return R_LIST;
             if(K('G') && scanning) return R_NEXTAREA;
             if(K('?')) { pbx_mc_help("AMSGHLP2"); break; }
-            if(K('K') && ma.sysopAccess()) { kludges = !kludges; break; }
+            if((K('K') || (ku == 'V' && !strchr(S_MC_READER_KEYS, 'V'))) && ma.sysopAccess())     /* V as in Mystic */
+            { kludges = !kludges; break; }
             if(K('J'))
             {
                pbx_mc_goto(1, pbx_mc_rows());
