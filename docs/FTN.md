@@ -69,8 +69,8 @@ notices, and each file's header is checked before copying.
    config from its own areas and AKAs.  This gets Shadowscope on a network
    quickly with software that is already trusted.
 3. **Built-in tosser/scanner** on SMAPI and ProBoard's Hudson/JAM code:
-   unpack and toss packets, scan and pack, SEEN-BY/PATH, dupe checking by
-   MSGID, netmail routing, AreaFix.  Tested against hpt (step 5).
+   unpack and toss packets, scan and pack, SEEN-BY/PATH, dupe checking
+   (see Duplicates), netmail routing, AreaFix.  Tested against hpt (step 5).
 4. **Built-in binkp mailer**: binkp/1.0 with CRAM-MD5, NR mode and CRC,
    BSO outbound, nodelist lookup (IBN flags), polling and answering.
    Tested against binkd.
@@ -124,7 +124,7 @@ Log         = FTN\PBXFTN.LOG
 NetmailArea = 3                     ; message area numbers
 BadArea     =
 DupeArea    =
-DupeDays    = 30
+DupeDays    = 365
 RequestDays = 2                     ; AreaFix: silent uplink -> the next one
 Packer      = ZIP                   ; default for links: ZIP or None
 
@@ -199,7 +199,32 @@ it run once more afterwards.  Programs at times of day: pbxcfg Events
 if there is no BadArea (or it can't be written), the whole packet is kept in
 `<Inbound>\BAD\` (logged).  To toss it again after fixing FTN.INI, move it
 back to the inbound folder (messages from it that were already stored may
-be stored a second time; echomail ones are caught as dupes).
+are caught as dupes).
+
+### Duplicates
+
+A mailer whose call breaks off sends the same packet again, and links in a
+loop bring mail back.  pbxtoss keeps that out of the areas and, above all,
+off the network.  Nothing goes by message or area number, so packing,
+renumbering or moving areas makes no difference.
+
+* **Echomail** is a dupe when its MSGID was seen in that echo, or the same
+  text (from, to, subject, date, body) under another MSGID or none, or when
+  its MSGID is in the message area itself.  The last one still works when
+  the list is lost or `DupeDays` is short.  (Pass-through echoes have only
+  the list.)  Dupes go to DupeArea if there is one, and to nobody else.
+* **Netmail**: an exact repeat is dropped and logged, for local mail, AreaFix
+  requests and mail we route.
+* The list is `<WorkDir>\DUPES.DAT`, `DupeDays` (365) long.  Each message is
+  written to it at once, before it goes to any link.  If it can't be
+  written, nothing is tossed or sent and the mail waits; a damaged end is
+  repaired.
+* **Stored but not sent on** (logged): echomail with our own address in its
+  PATH (it went through us before; our own points' mail excepted), and
+  echomail written longer ago than `DupeDays`.
+* **Our own mail** goes to each link once, also when a scan was interrupted
+  or could not write to all links; if it does have to go again it has the
+  same MSGID.  When it comes back over another link, it is a dupe.
 
 Every program pbxd runs shows in its log when it starts and when it ends
 (exit code, seconds, and the last 15 lines it printed).

@@ -342,7 +342,7 @@ FtnConfig::load(const char *sp)
    netmailArea = atoi(ini.get(F, "NetmailArea", "0").c_str());
    badArea     = atoi(ini.get(F, "BadArea", "0").c_str());
    dupeArea    = atoi(ini.get(F, "DupeArea", "0").c_str());
-   dupeDays    = atoi(ini.get(F, "DupeDays", "30").c_str());
+   dupeDays    = atoi(ini.get(F, "DupeDays", "365").c_str());
    sysopEchoes = ini.get(F, "SysopEchoes", "*SYSOP*");
    for(char& ch : sysopEchoes) ch = char(toupper((unsigned char)ch));
    requestDays = atoi(ini.get(F, "RequestDays", "2").c_str());

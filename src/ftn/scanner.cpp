@@ -8,6 +8,7 @@
  */
 #include "scanner.hpp"
 #include "ftnarc.hpp"
+#include "tosser.hpp"
 #include "proboard.hpp"
 #include "msgbase.hpp"
 #include "pbx_platform.h"
@@ -112,8 +113,11 @@ standardKludges(const FtnConfig& c, FtnMsg& m, const FtnAddr& aka, Message& msg,
 {
    if(m.kludge("MSGID").empty())
    {
+      /* always the same for this message: when it has to go again (a disk was full, the
+         program was stopped), every system on the way knows that it has it already */
       char b[16];
-      snprintf(b, sizeof b, "%08x", ftn_serial(c.workDir));
+      const uint64_t h = ftn_dupe_text_hash(std::to_string(msg.num) + " " + std::to_string(msg.arrived) + " " + m.area, m);
+      snprintf(b, sizeof b, "%08x", unsigned(uint32_t(h ^ h >> 32)));
       FtnAddr a = aka;
       m.kludges.insert(m.kludges.begin(), "MSGID: " + a.str(false, false) + " " + b);
    }
@@ -131,7 +135,9 @@ ScanStats
 ftn_scan(FtnConfig& c, FtnOutbound& out, bool all, const std::function<void(const std::string&)>& log)
 {
    ScanStats st;
+   FtnDupes dupes;                                        /* our own mail comes back over another link, too */
    auto say = [&](const char *fmt, auto... a) { char b[1024]; snprintf(b, sizeof b, fmt, a...); log(b); };
+   if(!dupes.load(c.workDir + "/DUPES.DAT", c.dupeDays)) { say("!%s/DUPES.DAT can't be written: nothing is sent", c.workDir.c_str()); return st; }
 
    /* which echoes: ECHOTOSS.LOG (written by the BBS for each area posted to) or all */
    std::set<std::string> tags;
@@ -189,8 +195,11 @@ ftn_scan(FtnConfig& c, FtnOutbound& out, bool all, const std::function<void(cons
             if(const FtnLink *l = c.link(a)) if(l->active) to.push_back(l);
          for(const FtnLink *l : to) if(l->addr.zone == aka.zone && !l->addr.point) m.seenby.push_back(l->addr);
          bool sent = true;
+         if(!dupes.add(ftn_dupe_hash(e.tag, m)) || !dupes.add(ftn_dupe_text_hash(e.tag, m))) { say("!%s", "DUPES.DAT can't be written: stopped"); return st; }
          for(const FtnLink *l : to)
          {
+            const uint64_t gone = ftn_dupe_hash("SENT " + l->addr.str(false, true) + " " + e.tag, m);
+            if(dupes.seen(gone)) continue;                /* it has it: an earlier run couldn't write to all of them */
             FtnMsg f = m;
             if(l->addr.zone != aka.zone)
             {
@@ -199,6 +208,7 @@ ftn_scan(FtnConfig& c, FtnOutbound& out, bool all, const std::function<void(cons
                if(!l->addr.point) f.seenby.push_back(l->addr);
             }
             if(!out.echo(*l, f)) sent = false;
+            else dupes.add(gone);
          }
          if(!sent) { say("!%s #%ld couldn't be written for every link: again next time", e.tag.c_str(), n); failed = true; continue; }
          msg.setFlag(MSGATTR_SENT);

@@ -75,7 +75,7 @@ struct FtnConfig
    std::string workDir;              // FTN (dupes, MSGID serials, busy flag)
    std::string inbound, unsecure, outbound, fileBoxes, temp, logFile, areasFile, nodelists;
    int         netmailArea = 0, badArea = 0, dupeArea = 0;
-   int         dupeDays = 30;
+   int         dupeDays = 365;
    int         requestDays = 2;      // AreaFix: an uplink that is silent this long is followed by the next
    std::string defPacker = "ZIP";
 

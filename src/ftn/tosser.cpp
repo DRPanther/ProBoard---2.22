@@ -26,96 +26,139 @@ static const char SEP = '/';
 
 /* ------------------------------------------------------------- dupes */
 
-uint64_t
-ftn_dupe_hash(const std::string& tag, const FtnMsg& m)
+struct Fnv
 {
    uint64_t h = 1469598103934665603ULL;
-   auto mix = [&](const std::string& s)
+   void operator()(const std::string& s)
    {
       for(unsigned char c : s) { h ^= c; h *= 1099511628211ULL; }
       h ^= 0xFF; h *= 1099511628211ULL;
-   };
-   std::string t = tag;
+   }
+};
+
+static std::string
+dupe_up(std::string t)
+{
    for(char& c : t) c = char(toupper((unsigned char)c));
-   mix(t);
-   std::string id = m.kludge("MSGID");
-   if(!id.empty()) { mix("MSGID"); mix(id); return h; }
-   /* no MSGID (FTS-0009 says to use one; some old software doesn't) */
+   return t;
+}
+
+uint64_t
+ftn_dupe_text_hash(const std::string& tag, const FtnMsg& m)
+{
+   Fnv mix;
+   mix(dupe_up(tag)); mix("TEXT");
    mix(m.from); mix(m.to); mix(m.subj); mix(m.date);
-   for(const std::string& l : m.body) mix(l);
-   return h;
+   for(std::string l : m.body)                          /* what systems on the way change: blanks, tear line */
+   {
+      while(!l.empty() && isspace((unsigned char)l.back())) l.pop_back();
+      if(!l.empty() && l != "---" && l.compare(0, 4, "--- ") != 0) mix(l);
+   }
+   return mix.h;
+}
+
+uint64_t
+ftn_dupe_hash(const std::string& tag, const FtnMsg& m)
+{
+   std::string id = m.kludge("MSGID");
+   if(id.empty()) return ftn_dupe_text_hash(tag, m);      /* FTS-0009 says to use one; some old software doesn't */
+   Fnv mix;
+   mix(dupe_up(tag));
+   mix("MSGID"); mix(id);
+   if(tag.empty())
+   {
+      /* netmail: one MSGID can go to several people, and robots use one for all parts of an answer */
+      mix(m.dest.str(false, true)); mix(m.to); mix(std::to_string(ftn_dupe_text_hash(tag, m)));
+   }
+   return mix.h;
 }
 
 bool
 FtnDupes::load(const std::string& p, int days)
 {
-   path = p;
-   all.clear(); fresh.clear();
-   FILE *f = fopen(p.c_str(), "rb");
-   if(!f) return true;
-   uint32_t cut = uint32_t(time(NULL)) - uint32_t(days > 0 ? days : 30) * 86400u;
-   std::vector<std::pair<uint64_t, uint32_t>> keep;
-   unsigned char b[12];
-   size_t total = 0;
-   while(fread(b, 1, 12, f) == 12)
+   all.clear();
+   if(f) { fclose(f); f = nullptr; }
+   uint32_t cut = uint32_t(time(NULL)) - uint32_t(days > 0 ? days : 365) * 86400u;
+   std::string keep;
+   bool rewrite = false;
+   if(FILE *r = fopen(p.c_str(), "rb"))
    {
-      total++;
-      uint64_t h = 0;
-      for(int i = 7; i >= 0; i--) h = h << 8 | b[i];
-      uint32_t t = b[8] | b[9] << 8 | b[10] << 16 | uint32_t(b[11]) << 24;
-      if(t >= cut) keep.push_back({ h, t });
+      unsigned char b[12];
+      size_t n;
+      while((n = fread(b, 1, 12, r)) == 12)
+      {
+         uint64_t h = 0;
+         for(int i = 7; i >= 0; i--) h = h << 8 | b[i];
+         uint32_t t = b[8] | b[9] << 8 | b[10] << 16 | uint32_t(b[11]) << 24;
+         if(t < cut) { rewrite = true; continue; }
+         all.insert(h);
+         keep.append((char *)b, 12);
+      }
+      if(n) rewrite = true;                              /* a record that was cut off: what comes after it would be misread */
+      fclose(r);
    }
-   fclose(f);
-   for(auto& k : keep) all.push_back(k.first);
-   std::sort(all.begin(), all.end());
-   if(keep.size() != total)                              // old ones out: rewrite
+   if(rewrite)
    {
       std::string tmp = p + ".new";
-      FILE *o = fopen(tmp.c_str(), "wb");
-      if(o)
+      if(FILE *o = fopen(tmp.c_str(), "wb"))
       {
-         for(auto& k : keep)
-         {
-            for(int i = 0; i < 8; i++) b[i] = uint8_t(k.first >> (8 * i));
-            for(int i = 0; i < 4; i++) b[8 + i] = uint8_t(k.second >> (8 * i));
-            fwrite(b, 1, 12, o);
-         }
-         if(fclose(o) == 0) { remove(p.c_str()); rename(tmp.c_str(), p.c_str()); }
+         bool ok = fwrite(keep.data(), 1, keep.size(), o) == keep.size();
+         if(fclose(o) == 0 && ok) { remove(p.c_str()); if(rename(tmp.c_str(), p.c_str()) != 0) return false; }
+         else { remove(tmp.c_str()); return false; }
       }
+      else return false;
    }
-   return true;
+   f = fopen(p.c_str(), "ab");
+   return f != nullptr;
 }
 
 bool
-FtnDupes::seen(uint64_t h) const
+FtnDupes::add(uint64_t h)
 {
-   if(std::binary_search(all.begin(), all.end(), h)) return true;
-   for(auto& f : fresh) if(f.first == h) return true;
-   return false;
+   if(!all.insert(h).second) return true;
+   uint32_t t = uint32_t(time(NULL));
+   unsigned char b[12];
+   for(int i = 0; i < 8; i++) b[i] = uint8_t(h >> (8 * i));
+   for(int i = 0; i < 4; i++) b[8 + i] = uint8_t(t >> (8 * i));
+   return f && fwrite(b, 1, 12, f) == 12 && fflush(f) == 0;
 }
 
 void
-FtnDupes::add(uint64_t h)
+ftn_area_msgids(int area, const std::string& tag, std::unordered_set<uint64_t>& to)
 {
-   fresh.push_back({ h, uint32_t(time(NULL)) });
-}
-
-bool
-FtnDupes::save()
-{
-   if(fresh.empty()) return true;
-   FILE *f = fopen(path.c_str(), "ab");
-   if(!f) return false;
-   unsigned char b[12];
-   for(auto& k : fresh)
+   MsgArea ma;
+   if(!ma.read(area) || ma.msgBaseType != MSGBASE_JAM) return;
+   char h[1024];
+   pbx_host_path((std::string(ma.path) + ".JHR").c_str(), h, sizeof h);
+#ifndef _WIN32
+   pbx_resolve_case(h, sizeof h);
+#endif
+   FILE *f = fopen(h, "rb");
+   if(!f) return;
+   std::string d;
+   char buf[65536];
+   for(size_t n; (n = fread(buf, 1, sizeof buf, f)) > 0; ) d.append(buf, n);
+   fclose(f);
+   auto u32 = [&](size_t p) { return uint32_t((unsigned char)d[p]) | uint32_t((unsigned char)d[p + 1]) << 8 | uint32_t((unsigned char)d[p + 2]) << 16 | uint32_t((unsigned char)d[p + 3]) << 24; };
+   size_t p = 1024;
+   while(p + 76 <= d.size())
    {
-      for(int i = 0; i < 8; i++) b[i] = uint8_t(k.first >> (8 * i));
-      for(int i = 0; i < 4; i++) b[8 + i] = uint8_t(k.second >> (8 * i));
-      fwrite(b, 1, 12, f);
-      all.insert(std::upper_bound(all.begin(), all.end(), k.first), k.first);
+      if(d.compare(p, 4, std::string("JAM\0", 4)) != 0)                  /* a hole */
+      {
+         p = d.find(std::string("JAM\0", 4), p + 1);
+         if(p == std::string::npos) break;
+         continue;
+      }
+      size_t s = p + 76, e = std::min(d.size(), s + size_t(u32(p + 8)));
+      p = e;
+      while(s + 8 <= e)
+      {
+         const uint32_t id = u32(s) & 0xFFFF, len = u32(s + 4);
+         if(len > e - s - 8) break;
+         if(id == 4) { FtnMsg m; m.kludges.push_back("MSGID: " + d.substr(s + 8, len)); to.insert(ftn_dupe_hash(tag, m)); }
+         s += 8 + len;
+      }
    }
-   fresh.clear();
-   return fclose(f) == 0;
 }
 
 /* ------------------------------------------------------------- areas */
@@ -187,6 +230,16 @@ struct Tosser
    TossStats st;
    FtnDupes dupes;
    bool lost = false;        /* PB-X: a message of this packet couldn't be stored anywhere */
+   std::map<int, std::unordered_set<uint64_t>> there;     /* what is in the areas themselves, read when needed */
+
+   std::unordered_set<uint64_t>& inArea(const FtnEcho& e)
+   {
+      auto it = there.find(e.area);
+      if(it == there.end()) { it = there.emplace(e.area, std::unordered_set<uint64_t>()).first; ftn_area_msgids(e.area, e.tag, it->second); }
+      return it->second;
+   }
+   void remember(uint64_t h) { if(!dupes.add(h)) { if(!warned) say("!%s", "DUPES.DAT can't be written"); warned = true; } }
+   bool warned = false;
 
    void say(const char *fmt, ...) __attribute__((format(printf, 2, 3)))
    {
@@ -238,8 +291,10 @@ struct Tosser
       if(!linked) { bad(m, from.str() + " isn't linked to " + e->tag); return; }
       ftn_request_mail(c, e->tag, from, false);
 
-      uint64_t dh = ftn_dupe_hash(e->tag, m);
-      if(dupes.seen(dh))
+      /* three times: the list by MSGID, the list by text (another MSGID or none), and
+         the area itself (mail older than the list, or the list was lost) */
+      const uint64_t dh = ftn_dupe_hash(e->tag, m), th = ftn_dupe_text_hash(e->tag, m);
+      if(dupes.seen(dh) || dupes.seen(th) || (e->area && inArea(*e).count(dh)))
       {
          st.dupes++;
          say("  dupe in %s from %s (%s)", e->tag.c_str(), from.str().c_str(), m.kludge("MSGID").c_str());
@@ -249,10 +304,16 @@ struct Tosser
       /* FTS-0004: forward to every link of the echo not in SEEN-BY (and not the sender);
          SEEN-BY gets us and everyone we send to; PATH gets us */
       FtnAddr me = c.akaFor(from);
+      /* new here, but not for the others: it went through us before (PATH), or it is
+         older than the list goes back, so nobody can say.  Kept in the area, not sent on */
+      const bool own = from.point && from.net == me.net && from.node == me.node;      /* our point's PATH names us already */
+      const bool been = !me.point && !own && inList(m.path, me);
+      const bool old = m.when > 0 && time(NULL) - m.when > time_t(c.dupeDays > 0 ? c.dupeDays : 365) * 86400;
+      if(been || old) say("  %s from %s (%s): %s, not sent on", e->tag.c_str(), from.str().c_str(), m.kludge("MSGID").c_str(), been ? "it went through us before" : "older than DupeDays");
       std::vector<const FtnLink *> to;
       for(const FtnAddr& a : e->links)
       {
-         if(a == from) continue;
+         if(a == from || been || old) continue;
          const FtnLink *l = c.link(a);
          if(!l || !l->active) continue;
          if(l->addr.zone == from.zone && inList(m.seenby, l->addr)) continue;
@@ -274,7 +335,8 @@ struct Tosser
          if(n < 1) { say("!can't write to area %d (%s)", e->area, e->tag.c_str()); bad(m, "area write failed"); return; }
          st.echomail++;
       }
-      dupes.add(dh);               /* only now: a packet that is kept can be tossed again */
+      remember(dh); remember(th);  /* only now: a packet that is kept can be tossed again.  Before it goes to anyone */
+      if(e->area) inArea(*e).insert(dh);
       for(const FtnLink *l : to)
       {
          FtnMsg f = loc;
@@ -341,13 +403,27 @@ struct Tosser
          if(again.read(n, c.badArea)) again.msgBase()->deleteMsg(again);
          done++;
       }
-      dupes.save();
       if(done) say("%d message(s) of the bad area tossed again", done);
    }
 
    void netmail(FtnMsg& m, bool secure)
    {
       if(m.dest.domain.empty()) m.dest.domain = c.domainFor(m.dest.zone);
+      const uint64_t dh = ftn_dupe_hash("", m);            /* the same packet again, or a loop */
+      if(dupes.seen(dh))
+      {
+         st.dupes++;
+         say("  dupe: netmail from %s (%s) to %s", m.from.c_str(), m.orig.str().c_str(), m.dest.str().c_str());
+         return;
+      }
+      const int wasBad = st.bad;
+      const bool wasLost = lost;
+      netmailNew(m, secure);
+      if(st.bad == wasBad && lost == wasLost) remember(dh);
+   }
+
+   void netmailNew(FtnMsg& m, bool secure)
+   {
       FtnAddr boss = m.dest; boss.point = 0;
       if(c.isOurs(m.dest) || (m.dest.point == 0 && c.isOurs(boss)))
       {
@@ -458,7 +534,6 @@ struct Tosser
             std::string b = p.substr(0, p.size() - 4) + ".bad";
             rename(p.c_str(), b.c_str());
          }
-         dupes.save();
       }
    }
 };
@@ -467,7 +542,11 @@ TossStats
 ftn_toss(FtnConfig& c, FtnOutbound& out, const std::function<void(const std::string&)>& log)
 {
    Tosser t{ c, out, log, {}, {} };
-   t.dupes.load(c.workDir + SEP + "DUPES.DAT", c.dupeDays);
+   if(!t.dupes.load(c.workDir + SEP + "DUPES.DAT", c.dupeDays))
+   {
+      t.say("!%s%cDUPES.DAT can't be written: nothing is tossed, the mail stays in the inbound", c.workDir.c_str(), SEP);
+      return t.st;
+   }
    t.retoss();
    t.dir(c.inbound, true);
    if(c.unsecure != c.inbound) t.dir(c.unsecure, false);
@@ -477,7 +556,6 @@ ftn_toss(FtnConfig& c, FtnOutbound& out, const std::function<void(const std::str
       TicStats ts = ftn_tic_toss(c, pass ? c.unsecure : c.inbound, !pass, log);
       t.st.tics += ts.received; t.st.badTics += ts.bad;
    }
-   t.dupes.save();
    ftn_request_check(c, out, log);
    return t.st;
 }

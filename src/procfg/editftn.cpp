@@ -807,7 +807,7 @@ editFtn()
       { "Netmail area #"             , "NetmailArea", K_STR, 5 , "0", NULL },
       { "Bad mail area # (empty=none)","BadArea"    , K_STR, 5 , "", NULL },
       { "Dupes area # (empty=none)"  , "DupeArea"   , K_STR, 5 , "", NULL },
-      { "Keep dupe records (days)"   , "DupeDays"   , K_STR, 5 , "30", NULL },
+      { "Keep dupe records (days)"   , "DupeDays"   , K_STR, 5 , "365", NULL },
       { "AreaFix: next uplink after days", "RequestDays", K_STR, 3 , "2", NULL },
       { "Default packer"             , "Packer"     , K_CHOICE, 0, "ZIP", packers },
       { "Echo list (AREAS.BBS)"      , "AreasFile"  , K_STR, 70, "", NULL },

@@ -119,6 +119,7 @@ if(NOT WIN32)
 endif()
 if(NOT WIN32)
   add_test(NAME ftn_hub COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/ftn/run_hub_test.py $<TARGET_FILE:pbxtoss> $<TARGET_FILE:smoke_news> ${PBX_TEST_DIR}/hub)
+  add_test(NAME ftn_dupes COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/ftn/run_dupe_test.py $<TARGET_FILE:pbxtoss> $<TARGET_FILE:smoke_news> ${PBX_TEST_DIR}/dupes)
 endif()
 if(NOT WIN32)
   add_test(NAME smoke_pbxbink

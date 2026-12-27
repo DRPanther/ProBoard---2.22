@@ -100,6 +100,7 @@ cmdToss(FtnConfig& c, const std::string& sysDos, bool doToss, bool doScan, bool 
    {
       FtnOutbound out(c);
       out.log = say;
+      out.recover();
       if(doToss) s = ftn_toss(c, out, say);
       if(s.tics) ftn_nodelists(c, say);              // a new nodelist may have come in
       if(doScan) sc = ftn_scan(c, out, scanAll, say);

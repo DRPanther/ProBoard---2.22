@@ -23,6 +23,9 @@ public:
    /* close packets, bundle them and hand them to the mailer (BSO / filebox);
       also picks up packets left over from an earlier run */
    void flush();
+   /* packets of a run that was cut off (.tmp): the whole messages in them still go.
+      Only for the one program that writes here (pbxtoss, with its busy flag) */
+   void recover();
    int  messages() const { return count; }
 
 private:

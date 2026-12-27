@@ -121,6 +121,30 @@ FtnOutbound::deliver(const FtnLink& l, const std::string& pkt)
 }
 
 void
+FtnOutbound::recover()
+{
+   for(const FtnLink& l : cfg.links)
+   {
+      std::string dir = tempDir(l);
+      for(const std::string& f : ftn_list_dir(dir))
+      {
+         if(f.size() < 5 || f.compare(f.size() - 4, 4, ".tmp") != 0) continue;
+         std::string p = dir + SEP + f;
+         int n = 0;
+         bool ok = true;
+         {
+            FtnPktReader r;
+            FtnMsg m;
+            if(r.open(p)) while(r.next(m) == 1) { if(add(l, m)) n++; else ok = false; }
+         }
+         if(!ok) continue;                               /* next time */
+         remove(p.c_str());
+         say("a run was cut off: " + std::to_string(n) + " message(s) for " + l.addr.str() + " go now");
+      }
+   }
+}
+
+void
 FtnOutbound::flush()
 {
    for(auto& o : open)

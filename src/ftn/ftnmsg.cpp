@@ -372,7 +372,7 @@ FtnPktWriter::add(const FtnMsg& m)
    std::string txt = m.text();
    txt.erase(std::remove(txt.begin(), txt.end(), '\0'), txt.end());
    return z(m.to, 35) && z(m.from, 35) && z(m.subj, 71) &&
-          fwrite(txt.c_str(), 1, txt.size() + 1, f) == txt.size() + 1;
+          fwrite(txt.c_str(), 1, txt.size() + 1, f) == txt.size() + 1 && fflush(f) == 0;        /* whole on the disk: FtnOutbound::recover() */
 }
 
 long
