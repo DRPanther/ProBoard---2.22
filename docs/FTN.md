@@ -198,7 +198,7 @@ it run once more afterwards.  Programs at times of day: pbxcfg Events
 **Nothing is thrown away:** a message that can't be placed goes to BadArea;
 if there is no BadArea (or it can't be written), the whole packet is kept in
 `<Inbound>\BAD\` (logged).  To toss it again after fixing FTN.INI, move it
-back to the inbound folder (messages from it that were already stored may
+back to the inbound folder (messages from it that were already stored
 are caught as dupes).
 
 ### Duplicates
