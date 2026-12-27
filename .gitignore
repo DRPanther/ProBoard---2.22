@@ -1,3 +1,4 @@
 # CMake build directories
 /build/
 __pycache__/
+PBXDEBUG.*
