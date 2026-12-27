@@ -328,6 +328,8 @@ struct Message
 
    int   cost;
 
+   dword arrived;   /* PB-X: when it came here (JAM: seconds, local time), 0 = the base doesn't keep it */
+
    /************************************************************/
 
    static long lastIndex;

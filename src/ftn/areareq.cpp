@@ -171,7 +171,8 @@ ftn_request_mail(const FtnConfig& c, const S& tag, const FtnAddr& from, bool fil
       if(g_req[i].tag == tag && g_req[i].file == file && g_req[i].uplink == from) { g_req.erase(g_req.begin() + long(i)); save(); return; }
 }
 
-/* is tag a word of the line?  Takes it out, so the name itself says nothing */
+/* is tag a word of the line?  Takes it out, so the name itself says nothing.
+   "-TAG" is an answer about leaving the echo: not the one we wait for */
 static bool
 take_tag(S& line, const S& tag)
 {
@@ -180,7 +181,7 @@ take_tag(S& line, const S& tag)
    for(size_t p = 0; (p = line.find(tag, p)) != S::npos; )
    {
       size_t e = p + tag.size();
-      bool a = p == 0 || !part(line[p - 1]) || (line[p - 1] == '-' && (p == 1 || line[p - 2] == ' '));
+      bool a = p == 0 || !part(line[p - 1]);
       size_t q = e;
       while(q < line.size() && line[q] == '.') q++;                /* "TAG.......... added" */
       bool b = q == line.size() || q > e || !part(line[q]);
@@ -193,10 +194,11 @@ take_tag(S& line, const S& tag)
 static int                                                          /* 1 yes, -1 no, 0 says nothing */
 verdict(const S& line)
 {
+   for(const char *w : { "UNLINKED", "UNSUBSCRIBED", "DISCONNECTED", "DEACTIVATED", "REMOVED" }) if(line.find(w) != S::npos) return 0;   /* about leaving */
    for(const char *w : { "FORWARD", "PENDING", "QUEUED", "REQUESTED FROM" }) if(line.find(w) != S::npos) return 1;
    for(const char *w : { " NOT ", "N'T ", "CANNOT", "NO SUCH", "UNKNOWN", "DENIED", "REFUSED", "REJECT", "INVALID", "UNAVAILABLE", "NO ACCESS", "FAILED", "ERROR", "NONE OF" })
       if((" " + line + " ").find(w) != S::npos) return -1;
-   for(const char *w : { "ADDED", "LINKED", "SUBSCRIBED", "CONNECTED", "ACTIVATED", "ALREADY", "SUCCESS", " OK" }) if(line.find(w) != S::npos) return 1;
+   for(const char *w : { "ADDED", "NOW BE EXPORTED", "LINKED", "SUBSCRIBED", "CONNECTED", "ACTIVATED", "ALREADY", "SUCCESS", " OK" }) if(line.find(w) != S::npos) return 1;
    return 0;
 }
 
@@ -215,14 +217,26 @@ ftn_request_answer(FtnConfig& c, FtnOutbound& out, const FtnMsg& m, const FtnLog
    const bool file = who.find("FILE") != S::npos || who.find("ALLFIX") != S::npos;
    bool password = false, changed = false;
    std::vector<int> said(g_req.size(), 0);
+   std::vector<size_t> asked;                          /* Mystic: "Command: +TAG", and the answer on the next line: "Result: ..." */
    for(const S& raw : m.body)
    {
       S line = up(raw);
       if(line.compare(0, 3, "---") == 0) break;
+      const size_t at = line.find_first_not_of(' ');
+      if(at != S::npos && line.compare(at, 7, "RESULT:") == 0)
+      {
+         int v = verdict(line);
+         for(size_t i : asked) if(v && !said[i]) said[i] = v;
+         asked.clear();
+         continue;
+      }
+      const bool cmd = at != S::npos && line.compare(at, 8, "COMMAND:") == 0;
+      if(cmd) asked.clear();
       for(size_t i = 0; i < g_req.size(); i++)
       {
          S t = line;
          if(g_req[i].granted || g_req[i].file != file || g_req[i].uplink != l->addr || !take_tag(t, g_req[i].tag)) continue;
+         if(cmd) { asked.push_back(i); continue; }
          int v = verdict(t);
          if(v && !said[i]) said[i] = v;
       }

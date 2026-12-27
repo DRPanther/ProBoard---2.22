@@ -70,6 +70,32 @@ t = open('FTN/AREAREQ.DAT').read(); open('FTN/AREAREQ.DAT', 'w').write(re.sub(r'
 check('  -GHOST.ECHO' in o.get('2:250/2.0', '') and '  +GHOST.ECHO' in o.get('1:203/0.0', ''), 'silence'); check("didn't answer" in out, 'log')
 send('1:203/0', ('net', 'AreaFix', 'Joe Sysop', 'AreaFix reply', ['Your AreaFix request was refused: the password is wrong or AreaFix is off for your link.'])); out, o = toss()
 check('GHOST.ECHO: none of our uplinks' in o.get('2:250/1.5', ''), 'told'); check('GHOST.ECHO' not in areas(), 'gone'); check('look at its AreaFix password' in out, 'log of the refusal')
+# how real area managers answer: AreaFix 1.30, SBBSecho, hpt, Mystic (two lines)
+def answer(who, *lines):
+    send('2:250/1.5', ('net', 'Pat Point', 'AreaFix', 'PT', ['REAL.ECHO'])); toss()
+    send('2:250/2', ('net', who, 'Joe Sysop', 'x', list(lines))); out, o = toss()
+    r = 'yes' if '2:250/2 said yes' in out else 'no' if '  +REAL.ECHO' in o.get('1:203/0.0', '') else ''
+    t = open('AREAS.BBS').read(); open('AREAS.BBS', 'w').write(''.join(l for l in t.splitlines(True) if 'REAL.ECHO' not in l))
+    t = open('FTN/AREAREQ.DAT').read(); open('FTN/AREAREQ.DAT', 'w').write(''.join(l for l in t.splitlines(True) if 'REAL.ECHO' not in l))
+    return r
+LIST = ['                  Active areas on 2:250/2', '  AFTERSHOCK', '* REAL.ECHO', 'Total active: 22', '--- Areafix v1.30']
+for who, want, lines in [
+    ('(Reply from) AreaFix', 'yes', ['+REAL.ECHO ..................  Added area.'] + LIST),
+    ('(Reply from) AreaFix', 'yes', ['REAL.ECHO ...................  Already active.'] + LIST),
+    ('(Reply from) AreaFix', 'no',  ['+REAL.ECHO ..................  Area not found.'] + LIST),
+    ('(Reply from) AreaFix', '',    ['-REAL.ECHO ..................  Unlinked.'] + LIST),
+    ('(Reply from) AreaFix', '',    ['-REAL.ECHO ..................  Area not active.'] + LIST),
+    ('SBBSecho', 'yes', ['REAL.ECHO added.', '--- SBBSecho 3.11-Linux']),
+    ('SBBSecho', 'yes', ['REAL.ECHO already connected.']),
+    ('SBBSecho', 'no',  ['REAL.ECHO not found.']),
+    ('SBBSecho', '',    ['REAL.ECHO removed.']),
+    ('Areafix', 'yes', [' REAL.ECHO ........................................  added', 'Following is the original message text', '+REAL.ECHO']),
+    ('Areafix', '',    [' REAL.ECHO ........................................  unlinked']),
+    ('AREAFIX', 'yes', ['Your AREAFIX request has been processed', 'Command: +TQW_BOT', ' Result: Echo not found', 'Command: +REAL.ECHO', ' Result: Echo will now be exported']),
+    ('AREAFIX', 'no',  ['Command: +TQW_BOT', ' Result: Echo will now be exported', 'Command: +REAL.ECHO', ' Result: Echo not found']),
+    ('AREAFIX', '',    ['Command: -REAL.ECHO', ' Result: Echo will NOT be exported']),
+]:
+    got = answer(who, *lines); check(got == want, '%s: %s: "%s", not "%s"' % (who, lines[0], got, want))
 # the other network: its own uplink
 send('21:1/200', ('net', 'Al', 'AreaFix', 'ON', ['OTHER.ECHO', 'NEW.ECHO', 'OTHER.NEW'])); out, o = toss(); a = areas()
 check(a['OTHER.ECHO'][1] == ['21:1/100', '21:1/200'] and a['NEW.ECHO'][1] == ['2:250/2', '2:250/1.5'] and a['OTHER.NEW'][1][0] == '21:1/100', 'othernet'); check('2:250/2.0' not in o, 'asked in the wrong network')

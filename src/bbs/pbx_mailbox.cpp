@@ -45,7 +45,7 @@ struct MailItem
    char type = 'P';                 /* E I N P */
    std::string who, subj, date;
    bool fresh = false;
-   long long sortKey = 0;                        /* yyyymmddhhmm: more than 32 bits (long on Windows) */
+   long long sortKey = 0;                        /* yyyymmddhhmmss: more than 32 bits (long on Windows) */
 };
 
 std::string lowerS(std::string s) { for(char& c : s) c = char(tolower((unsigned char)c)); return s; }
@@ -151,12 +151,19 @@ std::vector<MailItem> collect(bool sent)
          it.subj = m.subj;
          it.date = fmtDate(m.postDate);
          it.fresh = !sent && !(m.attr & MSGATTR_RECEIVED);
-         it.sortKey = (long long)(m.postDate.year()) * 100000000LL + (long long)(m.postDate[1]) * 1000000LL + (long long)(m.postDate[0]) * 10000LL
-                    + (long long)(m.postTime[0]) * 100LL + (long long)(m.postTime[1]);
+         /* by arrival here: the written date is the sender's own clock, often hours ahead or behind ours */
+         auto key = [](long long y, int mo, int d, int h, int mi, int s) { return ((((y * 100 + mo) * 100 + d) * 100 + h) * 100 + mi) * 100 + s; };
+         it.sortKey = key(m.postDate.year(), m.postDate[1], m.postDate[0], m.postTime[0], m.postTime[1], m.postTime[2]);
+         if(m.arrived)
+         {
+            time_t at = time_t(m.arrived);
+            if(struct tm *t = gmtime(&at)) it.sortKey = key(t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+         }
          v.push_back(it);
       }
    }
-   std::stable_sort(v.begin(), v.end(), [](const MailItem& x, const MailItem& y) { return x.sortKey > y.sortKey; });
+   std::stable_sort(v.begin(), v.end(), [](const MailItem& x, const MailItem& y) {
+      return x.sortKey != y.sortKey ? x.sortKey > y.sortKey : x.area == y.area && x.num > y.num; });
    return v;
 }
 

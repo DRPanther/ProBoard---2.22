@@ -71,6 +71,7 @@ JamMsg2Message(JamHeader *jam,JamExtHeader *xjam,Message *msg)
 
    JamDate2PbDate( msg->postDate, msg->postTime , jam->dateWritten );
    JamDate2PbDate( msg->recvDate, msg->recvTime , jam->dateReceived);
+   msg->arrived = jam->dateProcessed;
 
    msg->num  = jam->messageNumber;
    msg->id   = msg->num;

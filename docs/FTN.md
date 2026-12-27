@@ -320,6 +320,9 @@ list when its first message comes.
   (Alt-U / Alt-D in pbxcfg). First one only; when its area manager says no, or says
   nothing for `[FTN] RequestDays` days (2), the next. The link is told when
   nobody has it. Open requests are in `<WorkDir>\AREAREQ.DAT`.
+* The request is one line, `+TAG` or `-TAG`, with only the password as subject: every
+  area manager takes that (`%LIST` and switches like `-L` differ from one to the other).
+  The answers of AreaFix 1.30, SBBSecho, hpt and Mystic are understood.
 * The area manager's answers also go in the netmail area, as they always did.
 * Requests with `*` or `?`, and requests of an uplink, are never passed on.
 * **FileFix** does the same for file echoes, with the same password: a netmail to
