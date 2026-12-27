@@ -1273,5 +1273,6 @@
 #define K_AV_ASK_AREA pb_lang[ 819 ].hotkeys
 #define S_AV_FIND pb_lang[ 820 ].s
 #define K_AV_FIND pb_lang[ 820 ].hotkeys
+#define S_MAILMON_NOTICE pb_lang[ 821 ].s
 #define S_QUOTE_LINE                                         pb_lang[ 630 ].s
 #define K_QUOTE_LINE                                         pb_lang[ 630 ].hotkeys

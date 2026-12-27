@@ -63,3 +63,18 @@ sound (Shadowscope: `|AUyouGotmail|`).
 ## Long Internet addresses
 
 The send question takes addresses up to 50 characters (as does the To question in the email area). A message's To field holds 35, so a longer address is also kept whole in a `TO-ADDR` kludge, which pbxmail sends to (the To field shows the first 35 characters).
+
+## Sysop mail monitor (`mailbox monitor`)
+
+Menu data `mailbox monitor` opens the same list but with **every user's** mail
+(the email area, every netmail area, and private messages everywhere), newest
+first, each line as `from > to`.  Sysop only (level 255 or the config Sysop
+name); anyone else gets "Sysop only."  Read any message with Enter; writing,
+forwarding and the attachment key are off here.  Put it on the SYSOP menu.
+
+## Monitoring notice
+
+On entering the Mailbox (once per call) PB-X shows the theme screen `MAILMON`
+if there is one, otherwise prompt 821 (MAILMON_NOTICE), then a pause.  Use it
+to tell callers their mail is monitored.  A theme's own `MAILMON.ANS` /
+`.ASC` / `.C40` overrides the prompt.

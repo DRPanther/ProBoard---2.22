@@ -125,7 +125,7 @@ char mark(char t)
 }
 
 /* every message for (sent = false) or from (sent = true) the caller */
-std::vector<MailItem> collect(bool sent)
+std::vector<MailItem> collect(bool sent, bool all = false)   /* all: every mail, for the sysop monitor */
 {
    std::vector<MailItem> v;
    int ea = mailArea();
@@ -139,15 +139,14 @@ std::vector<MailItem> collect(bool sent)
       {
          Message m;
          if(!m.read(n, a) || !m.readAccess()) continue;
-         bool mine = sent ? pbx_mc_from_me(m) : pbx_mc_to_me(m);
-         if(!mine) continue;
+         if(!all) { bool mine = sent ? pbx_mc_from_me(m) : pbx_mc_to_me(m); if(!mine) continue; }
          if(!email && !net && !(m.attr & MSGATTR_PRIVATE)) continue;
          MailItem it;
          it.area = a;
          it.num = n;
          it.type = email ? (kludge(m, sent ? "TO-ADDR" : "REPLYADDR").empty() && !strchr(sent ? m.to : m.from, '@') ? 'E' : 'I')
                          : net ? 'N' : 'P';
-         it.who = sent ? m.to : m.from;
+         it.who = all ? (std::string(m.from) + " > " + m.to) : std::string(sent ? m.to : m.from);
          it.subj = m.subj;
          it.date = fmtDate(m.postDate);
          it.fresh = !sent && !(m.attr & MSGATTR_RECEIVED);
@@ -345,6 +344,21 @@ void pbx_mailbox(const std::string& data)
       size_t sl = arg.find(' ');
       if(sl != std::string::npos) arg.resize(sl);
    }
+   bool monitor = arg == "monitor";                    /* PB-X: sysop reads everyone's mail */
+   if(monitor)
+   {
+      if(user.level < 255 && stricmp(user.name, cfg.sysopname) != 0) { io << "\r\nSysop only.\r\n"; return; }
+   }
+   else
+   {
+      static bool noticeShown = false;                 /* once per call: the monitoring notice */
+      if(!noticeShown)
+      {
+         noticeShown = true;
+         if(!pbx_mc_screen("MAILMON")) io << S_MAILMON_NOTICE;
+         io << "\r\n" << S_PRESS_ENTER_TO_CONTINUE;
+      }
+   }
    if(arg == "send") { send(); return; }
    bool sent = arg == "sent";
    std::string keys = S_MB_KEYS;
@@ -353,10 +367,10 @@ void pbx_mailbox(const std::string& data)
    bool first = true;
    for(;;)
    {
-      std::vector<MailItem> v = collect(sent);
+      std::vector<MailItem> v = collect(sent, monitor);
       long fresh = 0;
       for(auto& it : v) if(it.fresh) fresh++;
-      if(first && !sent && fresh && !pbx_caller_set(PBX_SET_MAILLIST))   /* straight to the new mail, the oldest first */
+      if(first && !sent && fresh && !monitor && !pbx_caller_set(PBX_SET_MAILLIST))   /* straight to the new mail, the oldest first */
       {
          for(int i = int(v.size()) - 1; i >= 0; i--)
          {
@@ -411,9 +425,9 @@ void pbx_mailbox(const std::string& data)
          else if(k == 9 || k == MK_LEFT || k == MK_RIGHT) { sent = !sent; sel = 0; rebuild = true; }
          else if(K(k, 3) || k == MK_ESC) { pbx_mc_goto(1, yq); pbx_mc_cls(); return; }
          else if(K(k, 4)) { pbx_mc_help("MAILBOXH"); rebuild = true; }
-         else if(K(k, 0)) { send(); rebuild = true; }
-         else if(K(k, 2)) { pbx_mc_goto(1, yq); forwarding(); rebuild = true; }
-         else if(K(k, 5)) { pbx_mc_cls(); download((char *)"/P"); rebuild = true; }   /* attachments = personal files */
+         else if(K(k, 0) && !monitor) { send(); rebuild = true; }
+         else if(K(k, 2) && !monitor) { pbx_mc_goto(1, yq); forwarding(); rebuild = true; }
+         else if(K(k, 5) && !monitor) { pbx_mc_cls(); download((char *)"/P"); rebuild = true; }   /* attachments = personal files */
          else if(K(k, 1) && !v.empty())
          {
             Message m;
