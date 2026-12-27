@@ -69,12 +69,12 @@ hotkey(int i)
    return i < 9 ? char('1' + i) : i < 35 ? char('A' + i - 9) : ' ';
 }
 
-void
+bool                                                          /* false = not used, nothing was shown */
 pbx_theme_picker()
 {
    PbxSettings st;
    st.load(syspath);
-   if(!st.themeAsk || !st.themePicker) return;
+   if(!st.themeAsk || !st.themePicker) return false;
 
    std::vector<std::string> names = st.themes;
    if(names.empty()) names = pbx_lang_names(syspath);
@@ -92,7 +92,7 @@ pbx_theme_picker()
       t.txt = pbx_theme_path(syspath, nm.c_str(), lf.txtPath, "TXTFILES");
       list.push_back(t);
    }
-   if(list.size() < 2) return;
+   if(list.size() < 2) return false;
 
    int cols = pbx_mc_cols();
    bool preview = ansi_mode && cols >= 80;
@@ -161,14 +161,15 @@ pbx_theme_picker()
    }
    io.fullcolor(7);
    io.cls();
-   if(chosen < 0) return;                                    /* Esc: the system default */
+   if(chosen < 0) return true;                                    /* Esc: the system default */
    if(!ReadLanguage((char *)list[size_t(chosen)].file.c_str()))
    {
       LOG(1, "Theme %s not found", list[size_t(chosen)].file.c_str());
       if(!ReadLanguage(cfg.defaultLanguage)) fatalerror("Error reading default language file");
-      return;
+      return true;
    }
    readconfig();
    snprintf(pbx_picked_theme, sizeof pbx_picked_theme, "%s", list[size_t(chosen)].file.c_str());
    LOG(2, "Theme picked before login: %s", pbx_picked_theme);
+   return true;
 }

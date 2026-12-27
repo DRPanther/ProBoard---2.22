@@ -1,0 +1,46 @@
+; PB-X menu - edit freely.  PB-X rebuilds the .PBM file from this one when
+; this one is newer (and this one from the .PBM after editing in pbxcfg).
+;
+; [Menu] Prompt.C40 / Prompt.C132: another prompt for callers narrower than 80
+; columns / 132 or wider.  Without them everyone gets Prompt.
+;
+; Item lines:  key  function  colour  "data"  "text"  [settings]
+;   key: the hotkey, or #n for a key by its code (#1 = runs automatically);
+;     up to 8 characters (/SYSOP) for a key that is typed; TIMER = Mystic's timer item
+;   settings (only when not the default): attr=n  password=".."
+;     level=min-max  flags=ABC  notflags=XYZ  age=min-max  sex=n  timeleft=n
+;     timeonline=n  terminals=n  speed=min-max  timeframe=<hex>  nodes=<hex>  extra=<hex>
+;     ok=yes / ok=no: only after a Yes / a No to the last function 79 question
+;     timer=<seconds> timertype=interval|once|redraw: a TIMER item (runs when the
+;       caller has typed nothing for that long at this menu)
+;     cols=40 / cols=80: the door works on 40 columns / needs 80 (Commodore callers)
+;   [Menu] Keys = Hotkeys (one key acts at once; a key that starts a longer one
+;     waits for the rest), Typed (the caller types the key and Enter), Fixed <n>
+;     (the key is n characters; acts after n keys or Enter)
+;   \x## = a character by its hex code (control codes, a quote).
+
+[Menu]
+Prompt    = "Doors: "
+Color     = 7
+Highlight = 15
+Attr      = 0
+RIP       = ""
+
+[Items]
+W     60   7 "DOES Playing a door game" ";" level=10-0 terminals=255
+W     60   7 "DOORSTAT COUNT wordle/bbswordle" ";" level=10-0 terminals=255
+W      7   7 "*J C:\PB\BATS\WORDLE_BBSWORDLE.BAT *#" ";" level=10-0 terminals=255
+B     60   7 "DOES Playing a door game" ";" level=10-0 terminals=255
+B     60   7 "DOORSTAT COUNT bre/bre" ";" level=10-0 terminals=255
+B      7   7 "C:\PB\BATS\PBXNF.BAT *# *K BRE.BAT *#" ";" level=10-0 terminals=255
+D     60   7 "DOES Playing a door game" ";" level=10-0 terminals=255
+D     60   7 "DOORSTAT COUNT darkness/dark32" ";" level=10-0 terminals=255
+D      7   7 "*J C:\PB\DOSC\bbs\doors\darkness\dark32.exe /n*#" ";" level=10-0 terminals=255
+J     60   7 "DOES Playing a door game" ";" level=10-0 terminals=255
+J     60   7 "DOORSTAT COUNT jezebel/jezw32" ";" level=10-0 terminals=255
+J      7   7 "*J C:\PB\DOSC\bbs\doors\jezebel\jezw32.exe *Udoor32.sys" ";" level=10-0 terminals=255
+L      2   7 "LORDASK" ";" level=10-0 terminals=255
+T     60   7 "DOORSTAT" ";" level=10-0 terminals=255
+U     60   7 "DOES Playing a door game" ";" level=10-0 terminals=255
+U     60   7 "DOORSTAT COUNT tnrelay/tnrelay.py" ";" level=10-0 terminals=255
+U      7   7 "*J python C:\PB\DOSC\bbs\doors\tnrelay\tnrelay.py *U play.usurper-reborn.net 4000 ANSI-BBS" ";" level=10-0 terminals=255

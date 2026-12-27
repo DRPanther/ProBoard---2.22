@@ -1,0 +1,44 @@
+; PB-X menu - edit freely.  PB-X rebuilds the .PBM file from this one when
+; this one is newer (and this one from the .PBM after editing in pbxcfg).
+;
+; [Menu] Prompt.C40 / Prompt.C132: another prompt for callers narrower than 80
+; columns / 132 or wider.  Without them everyone gets Prompt.
+;
+; Item lines:  key  function  colour  "data"  "text"  [settings]
+;   key: the hotkey, or #n for a key by its code (#1 = runs automatically);
+;     up to 8 characters (/SYSOP) for a key that is typed; TIMER = Mystic's timer item
+;   settings (only when not the default): attr=n  password=".."
+;     level=min-max  flags=ABC  notflags=XYZ  age=min-max  sex=n  timeleft=n
+;     timeonline=n  terminals=n  speed=min-max  timeframe=<hex>  nodes=<hex>  extra=<hex>
+;     ok=yes / ok=no: only after a Yes / a No to the last function 79 question
+;     timer=<seconds> timertype=interval|once|redraw: a TIMER item (runs when the
+;       caller has typed nothing for that long at this menu)
+;     cols=40 / cols=80: the door works on 40 columns / needs 80 (Commodore callers)
+;   [Menu] Keys = Hotkeys (one key acts at once; a key that starts a longer one
+;     waits for the rest), Typed (the caller types the key and Enter), Fixed <n>
+;     (the key is n characters; acts after n keys or Enter)
+;   \x## = a character by its hex code (control codes, a quote).
+
+[Menu]
+Prompt    = "Select (^?^ for a list of global commands) : "
+Color     = 7
+Highlight = 3
+Attr      = 0
+RIP       = ""
+
+[Items]
+#0     0   0 "" "" terminals=255
+#0     0  71 "" "\7컴�\0 Utilities \7컴컴컴컴컴컴컴컴컴컴컴컴컴컴컴컴컴컴컴컴컴컴컴컴컴컴컴�" terminals=255
+#0     0   0 "" "" terminals=255
+H     10   6 "" "[^H^]ourly System Usage    ;" terminals=255
+D     26   6 "" "[^D^]aily System Usage   ;" terminals=255
+W     29   6 "" "[^W^]eekly System Usage" terminals=255
+B      2   6 "TOPS" "[^B^]usy User Statistics   ;" terminals=255
+V      8   6 "" "[^V^]ersion Info         ;" terminals=255
+L     51   6 "15" "[^L^]ast 15 callers" terminals=255
+S     50   6 "" "[^S^]how Users Online      ;" terminals=255
+M     53   6 "" "[^M^]ulti-line chat      ;" terminals=255
+U     13   6 "" "[^U^]ser List" terminals=255
+F     60   6 "TOPFILES 10" "[^F^]ile D/L Top 10        ;" terminals=255
+T     14   6 "" "[^T^]ime Info            ;" terminals=255
+Y     11   6 "Hold on @<FIRSTNAME>@, Paging @<SYSOPNAME>@..." "[^Y^]ell Sysop" terminals=255

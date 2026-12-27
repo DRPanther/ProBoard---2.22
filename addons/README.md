@@ -27,12 +27,12 @@ make; the last screen of the install says which.
 | FSCAN | [SSFSCN10.ZIP](SSFSCN10.ZIP) | PEX | New file scan settings |  |
 | GATEKEEP | [SSGATE11.ZIP](SSGATE11.ZIP) | PEX | Bot check with random letters | `BotCheck = GATEKEEP` under `[Login]` in PBX.INI |
 | ILC | [SSILC10.ZIP](SSILC10.ZIP) | JavaScript | InterBBS last callers | an InterBBS last callers echo |
-| LASTCALL | [SSLCPB12.ZIP](SSLCPB12.ZIP) | PEX | Last callers |  |
+| LASTCALL | [SSLCPB13.ZIP](SSLCPB13.ZIP) | PEX | Last callers |  |
 | LOGINMSG | [SSLOGM10.ZIP](SSLOGM10.ZIP) | DLL | Tells who logged on, not for invisible callers |  |
 | MAGIC8 | [SS8BAL10.ZIP](SS8BAL10.ZIP) | DLL | Magic 8 Ball |  |
 | NEWFANN | [SSNFAN20.ZIP](SSNFAN20.ZIP) | Python | New files announcer |  |
-| NEWS | [SSNWPB12.ZIP](SSNWPB12.ZIP) | PEX | News board |  |
-| NEWUSERS | [SSNEWU11.ZIP](SSNEWU11.ZIP) | DLL | New users list |  |
+| NEWS | [SSNWPB14.ZIP](SSNWPB14.ZIP) | PEX | News board |  |
+| NEWUSERS | [SSNEWU12.ZIP](SSNEWU12.ZIP) | DLL | New users list |  |
 | NODELIST | [SSNDLS10.ZIP](SSNDLS10.ZIP) | DLL | Node list browser | node lists in the NODELIST folder |
 | NODES | [SSNDPB11.ZIP](SSNDPB11.ZIP) | PEX | Who's online |  |
 | ONELINER | [SSLIPB12.ZIP](SSLIPB12.ZIP) | PEX | One-liner wall |  |
@@ -43,11 +43,12 @@ make; the last screen of the install says which.
 | SATTRACK | [SSSATT10.ZIP](SSSATT10.ZIP) | DLL + Python | Satellite tracker | Python with `ephem` and `pillow` |
 | SSJSONDB | [SSJSDB10.ZIP](SSJSDB10.ZIP) | Python | Score database for Synchronet JavaScript doors |  |
 | SYSTOOLS | [SSSYST10.ZIP](SSSYST10.ZIP) | Python | Sysop shell, file editor, bridge control | level 255 menu items |
-| TDIH | [SSTDIH11.ZIP](SSTDIH11.ZIP) | DLL | This day in history |  |
+| TDIH | [SSTDIH12.ZIP](SSTDIH12.ZIP) | DLL | This day in history |  |
 | TGRELAY | [SSTGPB10.ZIP](SSTGPB10.ZIP) | DLL | Telegram relay and logon posts | a Telegram bot |
 | TIMEBANK | [SSTBNK10.ZIP](SSTBNK10.ZIP) | DLL | Time bank: save minutes for another day |  |
 | TIMEZONE | [SSTZON10.ZIP](SSTZON10.ZIP) | DLL | World times |  |
 | TOPCALL | [SSTOPC12.ZIP](SSTOPC12.ZIP) | DLL | Top users screen |  |
+| TOPFILES | [SSTOPF10.ZIP](SSTOPF10.ZIP) | DLL | Top downloads |  |
 | VOTE | [SSVOTE10.ZIP](SSVOTE10.ZIP) | DLL | Voting booth |  |
 | WEATHER | [SSWEPB11.ZIP](SSWEPB11.ZIP) | DLL | Weather bar and forecast |  |
 

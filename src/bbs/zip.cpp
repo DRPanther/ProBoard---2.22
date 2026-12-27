@@ -21,8 +21,9 @@ static void near print(char *,unsigned,unsigned,long,long);
 
 static void show_archive(File& fh, FileName& fn, char *areaname);
 
+// PB-X: with a typed name; menu function 34 itself is in pbx_arcpick.cpp
 void
-list_archive(char *data)
+list_archive_name()
 {
 char input[13];
 
@@ -33,13 +34,6 @@ if(!input[0]) return;
 
 FileName fn;
 File fh;
-String param[40];
-BitArray arealist(MAX_FILE_AREAS,1);
-
-int npara=parse_data(data,param);
-
-create_arealist(param,npara,arealist);
-
 FileArea fa;
 
 if(!find_area(input,fa))

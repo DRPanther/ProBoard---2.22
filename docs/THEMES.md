@@ -44,7 +44,7 @@ to hide a prompt). In pbxcfg a missing prompt shows the default; it stays
 
 ## The theme picker before login
 
-`PBX.INI [Themes] Picker = Built-in` (pbxcfg: PB-X Settings > Theme picker before login), with `Ask = Yes`, shows PB-X's own picker after the bot check and INTRO, before the name prompt. With `Picker = PEX` (the default) `_LOGIN.PEX` shows its list as before; with `Built-in`, `_LOGIN.PEX` isn't run and PB-X asks for the name itself.
+`PBX.INI [Themes] Picker = Built-in` (pbxcfg: PB-X Settings > Theme picker before login), with `Ask = Yes`, shows PB-X's own picker after the bot check. Then comes INTRO of the picked theme, unless that theme's name prompt (000) shows a screen of its own (`|DFname|`), and the name prompt. With `Picker = PEX` (the default) `_LOGIN.PEX` shows its list as before; with `Built-in`, `_LOGIN.PEX` isn't run and PB-X asks for the name itself.
 
 - The frame: display file `THEMEHDR` (or `Header`) from the system's default theme.
 - The list: the `Theme` lines in order (every theme when there are none), hotkeys 1-9 then A-Z, at `ListRow` / `ListColumn`, `ListWidth` wide, colours `BarColor` / `BarHighColor` (PC attributes). Up/Down move the bar, a hotkey or Enter picks, Esc keeps the default. `Prompt`, when set, is shown under the list.

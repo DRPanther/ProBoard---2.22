@@ -18,14 +18,15 @@
 /*   E = A)dd news item / E)dit whole file / Q)uit, A = add at once.   */
 /*   Both use PB-X's full-screen editor (menu function 82 edittext /   */
 /*   editfile).  Sysop = level 255, as Mystic's s255.                  */
+/*                                                                     */
+/* 12-26-2026: NEWS.INI in the theme's text files directory gives each */
+/*   theme its own colours, window and words (see NEWS.DOC).           */
+/*   Under 80 columns (also a Commodore, 40 x 25): a short heading and */
+/*   the text wrapped to the screen, as Mystic's xq-aboard.            */
 /***********************************************************************/
 
 #include "pb_sdk.h"
 
-#define WIN_X       7
-#define WIN_Y       6
-#define WIN_W       67
-#define WIN_H       16
 #define MAX_LINES   1000
 #define LINE_LEN    160
 #define WRAP        50
@@ -43,23 +44,105 @@ static char seenfile[80];
 static char *line[MAX_LINES + 1];       /* each line is malloc()ed */
 static char rbuf[LINE_LEN];
 static int  nlines;
+static char *view[MAX_LINES + 1];       /* what the viewer shows: line[], or wrapped lines of its own */
+static int  nview;
+static bool narrow;
+static int  up = 244, down = 245;       /* the arrows at "more" */
+static bool wrapped;                    /* view[] has lines of its own */
 
 /*---------------------------------------------------------------------*/
 /* Output                                                              */
 /*---------------------------------------------------------------------*/
 
-/* print with Mystic |xx codes; returns number of visible characters  */
-static int Pipe( const char *s )
+/* what NEWS.INI can change, with the values used without it            */
+static int  WinX = 7, WinY = 6, WinW = 67, WinH = 16;
+static int  Attr = 0x07;                /* news text and its background  */
+static int  HelpAttr = 0x07;            /* the bottom line               */
+static int  MoreAttr = 0x08;            /* " (^v more) "                 */
+static int  MoreX = 35, MoreY = 22, HelpY = 25;
+static int  DateC = 7, BarC = 8, TextC = 15;   /* shown for |07 |08 |15   */
+static char Screen[ 14 ] = "NEWSBG";
+static char HelpT[ 100 ] = "Use Arrow Keys to Navigate. ESC/ENTER to Continue";
+static char SysT[ 120 ]  = "|15A|07)dd news item   |15E|07)dit whole file   |15Q|07)uit |08: |15";
+
+static char Head40a[ 100 ] = "|08 \260\261\262|04\333|12 S H A D O W S C O P E |04\333|08\262\261\260";
+static char Head40b[ 100 ] = "";        /* empty = a line with N E W S in it */
+static char Help40[ 80 ]   = "|08Arrows scroll  ESC/ENTER exits";
+static char Sys40[ 100 ]   = "|15A|07)dd  |15E|07)dit all  |15Q|07)uit |08: |15";
+
+static struct { char *key;  int *num;  char *str;  int max; } ini[] =
 {
-     int fg = 7, bg = 0, n, vis = 0;
+     { "WinX", &WinX, NULL, 0 },         { "WinY", &WinY, NULL, 0 },
+     { "WinW", &WinW, NULL, 0 },         { "WinH", &WinH, NULL, 0 },
+     { "Attr", &Attr, NULL, 0 },         { "HelpAttr", &HelpAttr, NULL, 0 },
+     { "MoreAttr", &MoreAttr, NULL, 0 }, { "MoreX", &MoreX, NULL, 0 },
+     { "MoreY", &MoreY, NULL, 0 },       { "HelpY", &HelpY, NULL, 0 },
+     { "Date", &DateC, NULL, 0 },        { "Bar", &BarC, NULL, 0 },
+     { "Text", &TextC, NULL, 0 },        { "Screen", NULL, Screen, 13 },
+     { "Head40a", NULL, Head40a, 99 },   { "Head40b", NULL, Head40b, 99 },
+     { "Help40", NULL, Help40, 79 },     { "Sysop40", NULL, Sys40, 99 },
+     { "Help", NULL, HelpT, 99 },        { "Sysop", NULL, SysT, 119 },
+     { NULL, NULL, NULL, 0 }
+};
+
+static void ReadIni( void )
+{
+     FILE *f;
+     char *v, *p;
+     int   i;
+
+     strcpy( rbuf, Config->txtpath );
+     i = strlen( rbuf );
+     if ( i && rbuf[ i - 1 ] != '\\' ) strcat( rbuf, "\\" );
+     strcat( rbuf, "NEWS.INI" );
+     f = fopen( rbuf, "rt" );
+     if ( f == NULL ) return;
+     while ( fgets( rbuf, LINE_LEN, f ) != NULL )
+     {
+          p = strchr( rbuf, '\n' );  if ( p ) *p = '\0';
+          p = strchr( rbuf, '\r' );  if ( p ) *p = '\0';
+          if ( rbuf[ 0 ] == ';' || rbuf[ 0 ] == '#' ) continue;
+          v = strchr( rbuf, '=' );
+          if ( v == NULL ) continue;
+          *v++ = '\0';
+          for ( i = 0; ini[ i ].key; i++ )
+               if ( !strcmpl( ini[ i ].key, rbuf ) )
+               {
+                    if ( ini[ i ].num ) *ini[ i ].num = atoi( v );
+                    else { strncpy( ini[ i ].str, v, ini[ i ].max );  ini[ i ].str[ ini[ i ].max ] = '\0'; }
+               }
+     }
+     fclose( f );
+     if ( WinH < 1 ) WinH = 1;
+     if ( WinW < 1 ) WinW = 1;
+}
+
+/* visible length of a text with |xx codes */
+static int VisLen( const char *s )
+{
+     int n = 0;
+
+     while ( *s )
+          if ( s[0] == '|' && s[1] >= '0' && s[1] <= '9' && s[2] >= '0' && s[2] <= '9' ) s += 3;
+          else { n++;  s++; }
+     return n;
+}
+
+/* print with Mystic |xx codes; returns number of visible characters.   */
+/* attr = the colour to start with; map = in the news: |07 |08 |15 are  */
+/* the theme's own three colours                                        */
+static int PipeA( const char *s, int attr, int map )
+{
+     int fg = attr & 15, bg = attr >> 4 & 15, n, vis = 0;
 
      while ( *s )
      {
           if ( s[0] == '|' && s[1] >= '0' && s[1] <= '9' && s[2] >= '0' && s[2] <= '9' )
           {
                n = ( s[1] - '0' ) * 10 + ( s[2] - '0' );
+               if ( map )          n = n == 7 ? DateC : n == 8 ? BarC : n == 15 ? TextC : n;
                if ( n < 16 )       fg = n;
-               else if ( n < 24 )  bg = n - 16;
+               else if ( n < 32 )  bg = n - 16;
                SetFullColor( (byte) ( fg | ( bg << 4 ) ) );
                s += 3;
                continue;
@@ -74,6 +157,11 @@ static int Pipe( const char *s )
           vis++;
      }
      return vis;
+}
+
+static int Pipe( const char *s )
+{
+     return PipeA( s, 0x07, 0 );
 }
 
 static void Spaces( int n )
@@ -258,17 +346,193 @@ static int GetKey( void )
 /* Viewer                                                              */
 /*---------------------------------------------------------------------*/
 
+static void AddView( const char *s )
+{
+     if ( nview < MAX_LINES && ( view[ nview ] = NewLine( s ) ) != NULL ) nview++;
+}
+
+static char para[ 420 ];                /* text waiting to be wrapped */
+
+static void AddText( const char *s, int len )
+{
+     static char b[ LINE_LEN ];
+
+     strcpy( b, "|15 " );
+     strncat( b, s, len );
+     AddView( b );
+}
+
+/* lines of the window's width out of para; all = the last piece too   */
+static void WrapPara( bool all )
+{
+     int w = WinW - 2, cut;
+     char *p;
+
+     while ( strlen( para ) > w )
+     {
+          cut = w;
+          while ( cut > 0 && para[ cut ] != ' ' ) cut--;
+          if ( cut == 0 ) cut = w;
+          AddText( para, cut );
+          p = para + cut;
+          while ( *p == ' ' ) p++;
+          memmove( para, p, strlen( p ) + 1 );
+     }
+     if ( all && para[ 0 ] ) { AddText( para, strlen( para ) );  para[ 0 ] = '\0'; }
+}
+
+/* view[] = the news as it is, or wrapped for a small screen: the date */
+/* on a line of its own, the lines of an item joined and wrapped       */
+static void MakeView( void )
+{
+     static char v[ LINE_LEN ], date[ 14 ], b[ 60 ];
+     char *s, *d, *t;
+     int   i, k;
+
+     if ( wrapped ) while ( nview > 0 ) free( view[ --nview ] );
+     nview = 0;
+     wrapped = narrow;
+     if ( !narrow )
+     {
+          for ( i = 0; i < nlines; i++ ) view[ i ] = line[ i ];
+          nview = nlines;
+          return;
+     }
+
+     para[ 0 ] = '\0';
+     for ( i = 0; i < nlines; i++ )
+     {
+          for ( s = line[ i ], d = v; *s; )
+               if ( s[0] == '|' && s[1] >= '0' && s[1] <= '9' && s[2] >= '0' && s[2] <= '9' ) s += 3;
+               else *d++ = *s++;
+          while ( d > v && d[ -1 ] == ' ' ) d--;
+          *d = '\0';
+
+          date[ 0 ] = '\0';
+          t = v;
+          if ( v[0] == ' ' && v[1] >= '0' && v[1] <= '9' )       /* " MM/DD/YYYY # text" */
+          {
+               strncpy( date, v + 1, 10 );
+               date[ 10 ] = '\0';
+               t = strlen( v ) > 14 ? v + 14 : "";
+          }
+          else
+          {
+               for ( k = 0; k < 12 && v[ k ] == ' '; k++ ) ;
+               if ( k == 12 ) t = strlen( v ) > 14 ? v + 14 : "";   /* "            # text" */
+          }
+          while ( *t == ' ' ) t++;
+
+          if ( date[ 0 ] )
+          {
+               WrapPara( TRUE );
+               strcpy( b, "|07 " );
+               strcat( b, date );
+               strcat( b, " |08" );
+               for ( k = 14; k < WinW; k++ ) strcat( b, "\304" );
+               AddView( b );
+               strcpy( para, t );
+          }
+          else if ( *t == '\0' )
+          {
+               WrapPara( TRUE );
+               if ( nview > 0 && view[ nview - 1 ][ 0 ] ) AddView( "" );
+          }
+          else
+          {
+               if ( para[ 0 ] ) strcat( para, " " );
+               strcat( para, t );
+          }
+          WrapPara( FALSE );
+     }
+     WrapPara( TRUE );
+     while ( nview > 0 && view[ nview - 1 ][ 0 ] == '\0' ) free( view[ --nview ] );
+}
+
+/* rows of the caller's screen: ask where the cursor is after sending   */
+/* it far down.  CurUser has only what the caller once set; a Commodore */
+/* has 25 whatever that says.  0 = no answer.                           */
+static int ScreenRows( void )
+{
+     unsigned long start = Ticks();
+     int  r = 0;
+     char c;
+
+     printf( "\033[s\033[255B\033[255C\033[6n\033[u" );
+     while ( Ticks() - start < 36 )                              /* 2 s */
+     {
+          c = PeekChar();
+          if ( c == 0 ) continue;
+          if ( c == '[' ) r = 0;
+          else if ( c >= '0' && c <= '9' ) r = r * 10 + ( c - '0' );
+          else if ( c == ';' )                         /* row;column R */
+          {
+               start = Ticks();
+               while ( Ticks() - start < 18 && PeekChar() != 'R' ) ;
+               return r >= 10 && r < 200 ? r : 0;
+          }
+     }
+     return 0;
+}
+
+/* the window under 80 columns, as Mystic's: up to 37 lines of text    */
+static void SmallScreen( void )
+{
+     int rows;
+
+     narrow = (bool) ( CurUser->screenWidth >= 20 && CurUser->screenWidth < 80 );
+     if ( !narrow ) return;
+     rows = ScreenRows();
+     if ( rows == 0 ) rows = CurUser->screenLength;
+     if ( rows <= 25 ) { up = '^';  down = 'v'; }          /* a Commodore has no 244 and 245 */
+     WinX = 2;
+     WinY = 4;
+     WinW = CurUser->screenWidth > 60 ? 58 : CurUser->screenWidth - 2;
+     WinH = rows > 0 && rows < 44 ? rows - 7 : 37;
+     if ( WinH < 10 ) WinH = 10;
+     MoreX = WinX + WinW - 12;
+     MoreY = WinY + WinH;
+     HelpY = MoreY + 1;
+}
+
+/* a text in the middle of the bottom line, on a line of one colour    */
+static void Bottom( const char *s )
+{
+     int w = narrow ? CurUser->screenWidth : 80, x;
+
+     GotoXY( 1, HelpY );
+     SetFullColor( (byte) HelpAttr );
+     Spaces( w - 1 );
+     x = w / 2 - VisLen( s ) / 2;
+     GotoXY( x < 1 ? 1 : x, HelpY );
+     PipeA( s, HelpAttr, 0 );
+}
+
+static void Heading( void )
+{
+     int i;
+
+     GotoXY( 1, 1 );
+     Pipe( Head40a );
+     GotoXY( 1, 2 );
+     if ( Head40b[ 0 ] ) { Pipe( Head40b );  return; }
+     Pipe( "|08" );
+     for ( i = 0; i < 13; i++ ) putchar( 196 );
+     Pipe( "|15 N E W S |08" );
+     for ( i = 22; i < CurUser->screenWidth - 2; i++ ) putchar( 196 );
+}
+
 static void DrawPage( int top )
 {
      int i, v;
 
-     for ( i = 0; i < WIN_H; i++ )
+     for ( i = 0; i < WinH; i++ )
      {
-          GotoXY( WIN_X, WIN_Y + i );
-          SetFullColor( 0x07 );
-          v = ( top + i < nlines ) ? Pipe( line[ top + i ] ) : 0;
-          SetFullColor( 0x07 );
-          Spaces( WIN_W - v );
+          GotoXY( WinX, WinY + i );
+          SetFullColor( (byte) Attr );
+          v = ( top + i < nview ) ? PipeA( view[ top + i ], Attr, 1 ) : 0;
+          SetFullColor( (byte) Attr );
+          Spaces( WinW - v );
      }
 }
 
@@ -415,20 +679,18 @@ static void DeleteItem( void )
 static void Viewer( void )
 {
      int  top = 0, k, more, lastmore = -1;
-     char *help = "Use Arrow Keys to Navigate. ESC/ENTER to Continue";
      int  maxtop;
      char cmd[ 100 ];
 
 redraw:
-     maxtop = nlines > WIN_H ? nlines - WIN_H : 0;
+     MakeView();
+     maxtop = nview > WinH ? nview - WinH : 0;
      top = 0;
      lastmore = -1;
      printf( "\f" );
-     MenuFunction( 5, "NEWSBG" );
-
-     GotoXY( 40 - strlen( help ) / 2, 25 );
-     SetFullColor( 0x07 );
-     printf( "%s", help );
+     if ( narrow ) Heading();
+     else          MenuFunction( 5, Screen );
+     Bottom( narrow ? Help40 : HelpT );
 
      DrawPage( top );
 
@@ -438,12 +700,12 @@ redraw:
           if ( more != lastmore )
           {
                lastmore = more;
-               GotoXY( 35, 22 );
-               SetFullColor( 0x08 );
-               printf( " (%c%c more) ", ( more & 1 ) ? 244 : ' ', ( more & 2 ) ? 245 : ' ' );
+               GotoXY( MoreX, MoreY );
+               SetFullColor( (byte) MoreAttr );
+               printf( " (%c%c more) ", ( more & 1 ) ? up : ' ', ( more & 2 ) ? down : ' ' );
           }
 
-          GotoXY( 80, 25 );
+          GotoXY( narrow ? CurUser->screenWidth - 1 : 80, narrow ? HelpY : 25 );
           k = GetKey();
 
           if ( k == 27 || k == 13 ) break;
@@ -453,11 +715,7 @@ redraw:
                k = toupper( k );
                if ( k == 'E' )
                {
-                    GotoXY( 1, 25 );
-                    SetFullColor( 0x07 );
-                    Spaces( 79 );
-                    GotoXY( 14, 25 );
-                    Pipe( "|15A|07)dd news item   |15E|07)dit whole file   |15Q|07)uit |08: |15" );
+                    Bottom( narrow ? Sys40 : SysT );
                     k = WaitKeys( "AEQ\r\033" );
                }
                if ( k == 'A' ) AddItem();
@@ -474,8 +732,8 @@ redraw:
           {
                case K_UP:   if ( top > 0 ) top--;                         else continue; break;
                case K_DN:   if ( top < maxtop ) top++;                    else continue; break;
-               case K_PGUP: top = top > WIN_H - 1 ? top - ( WIN_H - 1 ) : 0;              break;
-               case K_PGDN: top = top + ( WIN_H - 1 ) < maxtop ? top + ( WIN_H - 1 ) : maxtop; break;
+               case K_PGUP: top = top > WinH - 1 ? top - ( WinH - 1 ) : 0;              break;
+               case K_PGDN: top = top + ( WinH - 1 ) < maxtop ? top + ( WinH - 1 ) : maxtop; break;
                case K_HOME: top = 0;                                                      break;
                case K_END:  top = maxtop;                                                 break;
                default:     continue;
@@ -533,15 +791,17 @@ main( int argc, char *argv[] )
      mode = argc > 1 ? argv[ 1 ][ 0 ] : 'S';
      if ( mode >= 'a' ) mode -= 32;
 
-     if ( mode == 'E' ) { Editor(); return 0; }
+     if ( mode == 'E' ) { ReadIni(); SmallScreen(); Editor(); return 0; }
 
      if ( !( CurUser->uFlags & UFLAG_ANSI ) ) return 0;     /* needs ANSI, like the Mystic one */
 
+     ReadIni();
      Load();
      if ( nlines == 0 ) return 0;
 
      if ( mode == 'L' && AlreadySeen() && !IsSysop() ) return 0;
      if ( mode != 'L' ) AlreadySeen();                        /* viewing counts as seen */
+     SmallScreen();
 
      Viewer();
      return 0;

@@ -445,11 +445,11 @@ fossilio::send(char *str,char *hotkeys_in)
       if(c=='|' && str[1] && str[2])
       {
          int a = str[1], b = str[2];
-         if(a>='0' && a<='9' && b>='0' && b<='9' && (a-'0')*10+(b-'0') < 24)
+         if(a>='0' && a<='9' && b>='0' && b<='9' && (a-'0')*10+(b-'0') < 32)
          {
             int n = (a-'0')*10 + (b-'0');
             byte cur = SCREEN.attrib();
-            pipe_color(n < 16 ? byte((cur & 0x70) | n) : byte((cur & 0x0F) | ((n-16) << 4)));
+            pipe_color(n < 16 ? byte((cur & 0xF0) | n) : n < 24 ? byte((cur & 0x0F) | ((n-16) << 4)) : byte((cur & 0x0F) | ((n-24) << 4) | 0x80));
             str += 2;
             continue;
          }
@@ -710,7 +710,7 @@ for(;;)
       {
          int n = (a-'0')*10 + (b-'0');
          byte cur = SCREEN.attrib();
-         if(n < 16)       pipe_color(byte((cur & 0x70) | n));
+         if(n < 16)       pipe_color(byte((cur & 0xF0) | n));     // the background stays, a bright one too
          else if(n < 24)  pipe_color(byte((cur & 0x0F) | ((n-16) << 4)));
          else if(n < 32)  pipe_color(byte((cur & 0x0F) | ((n-24) << 4) | 0x80));   // Mystic |24-|31: bright (iCE) / blinking
          else             done = false;

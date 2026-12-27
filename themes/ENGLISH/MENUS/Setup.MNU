@@ -1,0 +1,46 @@
+; PB-X menu - edit freely.  PB-X rebuilds the .PBM file from this one when
+; this one is newer (and this one from the .PBM after editing in pbxcfg).
+;
+; [Menu] Prompt.C40 / Prompt.C132: another prompt for callers narrower than 80
+; columns / 132 or wider.  Without them everyone gets Prompt.
+;
+; Item lines:  key  function  colour  "data"  "text"  [settings]
+;   key: the hotkey, or #n for a key by its code (#1 = runs automatically);
+;     up to 8 characters (/SYSOP) for a key that is typed; TIMER = Mystic's timer item
+;   settings (only when not the default): attr=n  password=".."
+;     level=min-max  flags=ABC  notflags=XYZ  age=min-max  sex=n  timeleft=n
+;     timeonline=n  terminals=n  speed=min-max  timeframe=<hex>  nodes=<hex>  extra=<hex>
+;     ok=yes / ok=no: only after a Yes / a No to the last function 79 question
+;     timer=<seconds> timertype=interval|once|redraw: a TIMER item (runs when the
+;       caller has typed nothing for that long at this menu)
+;     cols=40 / cols=80: the door works on 40 columns / needs 80 (Commodore callers)
+;   [Menu] Keys = Hotkeys (one key acts at once; a key that starts a longer one
+;     waits for the rest), Typed (the caller types the key and Enter), Fixed <n>
+;     (the key is n characters; acts after n keys or Enter)
+;   \x## = a character by its hex code (control codes, a quote).
+
+[Menu]
+Prompt    = "Select (^?^ for list of global commands) :"
+Color     = 7
+Highlight = 3
+Attr      = 0
+RIP       = ""
+
+[Items]
+#1    40   0 "SETUP" ";" terminals=255
+A     16   6 "" ";" terminals=255
+B      6   6 "" ";" terminals=255
+C     17   6 "" ";" terminals=255
+D     57   6 "" ";" terminals=255
+E     58   6 "" ";" terminals=255
+F     59   6 "" ";" terminals=255
+G     18   6 "" ";" terminals=255
+1     21   6 "" ";" terminals=255
+2     62  15 "" ";" terminals=255
+3     63  15 "" ";" terminals=255
+4     20   6 "" ";" terminals=255
+5     19   6 "" ";" terminals=255
+6     42   6 "" ";" terminals=255
+7     56   6 "" ";" terminals=255
+8     41   6 "" ";" terminals=255
+#0     0  15 "" "" terminals=255

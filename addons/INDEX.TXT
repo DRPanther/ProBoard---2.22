@@ -10,12 +10,12 @@ SSFONT10.ZIP  FONTVIEW - TheDraw font gallery
 SSFSCN10.ZIP  FSCAN - new file scan settings (PEX)
 SSGATE11.ZIP  GATEKEEP - bot check with random letters (PEX)
 SSILC10.ZIP   ILC - InterBBS last callers (JavaScript)
-SSLCPB12.ZIP  LASTCALL - last callers (PEX)
+SSLCPB13.ZIP  LASTCALL - last callers (PEX)
 SSLOGM10.ZIP  LOGINMSG - tells who logged on, not for invisible callers
 SS8BAL10.ZIP  MAGIC8 - Magic 8 Ball
 SSNFAN20.ZIP  NEWFANN - new files announcer (Python)
-SSNWPB12.ZIP  NEWS - news board (PEX)
-SSNEWU11.ZIP  NEWUSERS - new users list
+SSNWPB14.ZIP  NEWS - news board (PEX)
+SSNEWU12.ZIP  NEWUSERS - new users list
 SSNDLS10.ZIP  NODELIST - node list browser
 SSNDPB11.ZIP  NODES - who's online (PEX)
 SSLIPB12.ZIP  ONELINER - one-liner wall (PEX)
@@ -26,10 +26,11 @@ SSRPPB10.ZIP  RNDPRMPT - random menu prompts
 SSSATT10.ZIP  SATTRACK - satellite tracker (Python)
 SSJSDB10.ZIP  SSJSONDB - score database for Synchronet JavaScript doors (Python)
 SSSYST10.ZIP  SYSTOOLS - sysop tools (Python)
-SSTDIH11.ZIP  TDIH - this day in history
+SSTDIH12.ZIP  TDIH - this day in history
 SSTGPB10.ZIP  TGRELAY - Telegram relay and logon posts
 SSTBNK10.ZIP  TIMEBANK - Time bank: save minutes for another day
 SSTZON10.ZIP  TIMEZONE - world times
 SSTOPC12.ZIP  TOPCALL - top users screen
+SSTOPF10.ZIP  TOPFILES - top downloads
 SSVOTE10.ZIP  VOTE - Voting booth
 SSWEPB11.ZIP  WEATHER - weather bar and forecast

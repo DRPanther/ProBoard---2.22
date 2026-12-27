@@ -1,7 +1,7 @@
 #include "pbx_themes.hpp"
 #include "pbx_msgc.hpp"
 extern char pbx_picked_theme[9];
-void pbx_theme_picker();
+bool pbx_theme_picker();
 #include <string.h>
 #include <ctype.h>
 #include <stdlib.h>
@@ -947,14 +947,7 @@ bool newuser( char *username )
           }
 
 
-          io << "\n\n" 
-             << S_ASK_PAUSE;
-
-
-          if ( io.ask( 1 ) )
-          {
-               user.uFlags |= UFLAG_PAUSE;
-          }
+          user.uFlags |= UFLAG_PAUSE;     // PB-X: "more" is on for everybody, no question (sysop 2026-12-27); function 27 / the settings turn it off
 
 
           io << "\n\n" 
@@ -1437,6 +1430,15 @@ void show_intro()
      rip_send_icons();
 
 
+     // PB-X: with the built-in theme picker (PBX.INI [Themes] Picker = Built-in)
+     //       INTRO comes after the pick, in the picked theme: before it, the
+     //       picker's own screen wiped it at once.  A theme whose name prompt
+     //       (000) shows a screen of its own (|DFname|) gets no INTRO
+     if ( pbx_theme_picker()  &&  strstr( S_ENTER_YOUR_NAME, "|DF" ) )
+     {
+          return;
+     }
+
      if ( ! show_rip( form( "INTRO%d", node_number ) ) )
      {
           if ( ! show_rip( "INTRO" ) )
@@ -1459,6 +1461,4 @@ void show_intro()
                                 2 );
           }
      }
-
-     pbx_theme_picker();     // PB-X: PBX.INI [Themes] Picker = Built-in (spec B)
 }

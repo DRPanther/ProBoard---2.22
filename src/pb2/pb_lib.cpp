@@ -933,6 +933,7 @@ _User::newUser()
 
    defaultProtocol   = 'Z';
    strcpy(language, "ENGLISH");
+   uFlags            = UFLAG_PAUSE;          /* PB-X: the "more" prompt is on unless the caller turns it off */
    screenWidth       = 80;
    screenLength      = 24;
    logLevel          = 1;

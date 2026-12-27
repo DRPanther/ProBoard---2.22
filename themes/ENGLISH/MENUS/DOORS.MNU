@@ -1,0 +1,46 @@
+; PB-X menu - edit freely.  PB-X rebuilds the .PBM file from this one when
+; this one is newer (and this one from the .PBM after editing in pbxcfg).
+;
+; [Menu] Prompt.C40 / Prompt.C132: another prompt for callers narrower than 80
+; columns / 132 or wider.  Without them everyone gets Prompt.
+;
+; Item lines:  key  function  colour  "data"  "text"  [settings]
+;   key: the hotkey, or #n for a key by its code (#1 = runs automatically);
+;     up to 8 characters (/SYSOP) for a key that is typed; TIMER = Mystic's timer item
+;   settings (only when not the default): attr=n  password=".."
+;     level=min-max  flags=ABC  notflags=XYZ  age=min-max  sex=n  timeleft=n
+;     timeonline=n  terminals=n  speed=min-max  timeframe=<hex>  nodes=<hex>  extra=<hex>
+;     ok=yes / ok=no: only after a Yes / a No to the last function 79 question
+;     timer=<seconds> timertype=interval|once|redraw: a TIMER item (runs when the
+;       caller has typed nothing for that long at this menu)
+;     cols=40 / cols=80: the door works on 40 columns / needs 80 (Commodore callers)
+;   [Menu] Keys = Hotkeys (one key acts at once; a key that starts a longer one
+;     waits for the rest), Typed (the caller types the key and Enter), Fixed <n>
+;     (the key is n characters; acts after n keys or Enter)
+;   \x## = a character by its hex code (control codes, a quote).
+
+[Menu]
+Prompt    = "^[^Door Menu^]^ ^<^Time Remaining: @<TMLEFT>@^>^: "
+Color     = 7
+Highlight = 71
+Attr      = 0
+RIP       = ""
+
+[Items]
+#1    40   7 "DOORS" ";" terminals=255
+#0     0   0 "" "" terminals=255
+1     60   7 "BBSLIST" ";" terminals=255
+2     60   7 "DOORSTAT COUNT pex/poker" ";" terminals=255
+2     60   7 "POKER" ";" terminals=255
+3     60   7 "DOORSTAT COUNT pex/pokerjoe" ";" terminals=255
+3     60   7 "POKERJOE" ";" terminals=255
+4     60   7 "QWK" ";" terminals=255
+5     60   7 "MB-LOGIN" ";" terminals=255
+6     60   7 "DOORSTAT COUNT pex/mine" ";" terminals=255
+6     60   7 "MINE" ";" terminals=255
+7     60   7 "DOORSTAT COUNT pex/tetris" ";" terminals=255
+7     60   7 "TETRIS" ";" terminals=255
+B     60   7 "DOORSTAT COUNT bbslink/menu" ";" terminals=255
+B      7   7 "c:\netfoss\nfu.exe c:\pb\node*# \x22c:\bbslink\bbslink.bat menu c:\pb\node*#\DOOR32.SYS\x22 *D" ";" terminals=255
+L     60   7 "DOORSTAT COUNT bbslink/lord" ";" terminals=255
+L      7   7 "c:\netfoss\nfu.exe c:\pb\node*# \x22c:\bbslink\bbslink.bat lord c:\pb\node*#\DOOR32.SYS\x22 *D" ";" terminals=255

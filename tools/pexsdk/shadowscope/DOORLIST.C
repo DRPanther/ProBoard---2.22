@@ -28,6 +28,11 @@
 /* DOORLIST.INI in the theme's TXTFILES: colours, positions and words  */
 /* (Mystic's file); BGCATS / BGGAMES name the two background screens.  */
 /*                                                                     */
+/*   MINWIDTH=80 / NARROWMENU=DOORS  a caller with fewer columns goes to */
+/*   that menu instead (blank = always the list)                        */
+/*   DOORMENU=<menu>  use this menu where DOORLIST.DAT says DOORS, for a */
+/*   theme whose own DOORS menu has other doors on those keys           */
+/*                                                                     */
 /* Keys: Up Down PgUp PgDn Home End, a letter = the next name with it, */
 /* / = search (names, aliases, initials), Enter, Esc or Q = back.      */
 /***********************************************************************/
@@ -61,6 +66,8 @@ static int  ListX = 2, ListY = 3, ListW = 24, ListH = 19, ColLo = 64, ColHi = 11
 static int  InfoX = 31, InfoY = 4, InfoW = 45, InfoH = 17, InfoBg = 7;
 static int  ColName = 15, ColRule = 4, ColLabel = 8, ColType = 11, ColAuthor = 14;
 static int  ColNone = 8, ColDesc = 7, ColNote = 7, TitleX = 3, TitleY = 1, ColTitle = 79, TitleW = 40;
+static int  MinWidth = 80;
+static char NarrowMenu[ 9 ] = "DOORS", DoorMenu[ 9 ] = "";
 static int  CountX = 64, CountY = 24, ColCount = 8, ColSearch = 15, Transp = 0;
 static char LblType[ 41 ] = "type    ", LblAuthor[ 41 ] = "author  ", LblGames[ 41 ] = "games   ";
 static char TxtNone[ 41 ] = "unknown", TxtOpen[ 61 ] = "Press Enter to see the games.";
@@ -82,6 +89,7 @@ static struct { char *key; int *num; char *str; int max; } ini[] =
      { "LBLTYPE", 0, LblType, 40 }, { "LBLAUTHOR", 0, LblAuthor, 40 }, { "LBLGAMES", 0, LblGames, 40 },
      { "TXTNONE", 0, TxtNone, 40 }, { "TXTOPEN", 0, TxtOpen, 60 }, { "TXTEMPTY", 0, TxtEmpty, 60 },
      { "TXTOF", 0, TxtOf, 20 },     { "TOPTITLE", 0, TopTitle, 40 }, { "CATTITLE", 0, CatTitle, 40 },
+     { "MINWIDTH", &MinWidth }, { "NARROWMENU", 0, NarrowMenu, 8 }, { "DOORMENU", 0, DoorMenu, 8 },
      { "TXTSEARCH", 0, TxtSearch, 40 }, { "TXTFOUND", 0, TxtFound, 40 },
      { 0 }
 };
@@ -356,7 +364,15 @@ static int Run( long pos, char tag )
           if ( !strcmpl( cmd, "CATS" ) ) return 2;
           if ( !strcmpl( cmd, "CAT" ) ) { Copy( openCat, arg, 40 ); return 3; }
           Cls();
-          if ( !strcmpl( cmd, "KEY" ) ) MenuFunction( 91, arg );
+          if ( !strcmpl( cmd, "KEY" ) )
+          {
+               if ( DoorMenu[ 0 ] && !strncmp( arg, "DOORS ", 6 ) )
+               {
+                    sprintf( tmp, "%s %s", DoorMenu, arg + 6 );
+                    MenuFunction( 91, tmp );
+               }
+               else MenuFunction( 91, arg );
+          }
           else if ( !strcmpl( cmd, "FUNC" ) )
           {
                char *p = arg;
@@ -824,6 +840,31 @@ static void RunCats( void )
      }
 }
 
+/* the columns the caller's screen has now: go far right and ask where the
+   cursor is.  No answer in a second = the width in the user's settings */
+static int Columns( void )
+{
+     unsigned long start = Ticks();
+     int  c, n = 0, st = 0, dflt = CurUser->screenWidth;
+
+     if ( dflt < 20 ) dflt = 80;
+     printf( "\x1b[255C\x1b[6n\r" );
+     while ( Ticks() - start < 18 )
+     {
+          c = (byte) PeekChar();
+          if ( c == 0 ) { msleep( 10 ); continue; }
+          if ( c == 27 ) st = 1;
+          else if ( st == 1 ) st = c == '[' ? 2 : 0;
+          else if ( st == 2 ) { if ( c == ';' ) { st = 3; n = 0; } else if ( !isdigit( c ) ) st = 0; }
+          else if ( st == 3 )
+          {
+               if ( isdigit( c ) ) { if ( n < 1000 ) n = n * 10 + c - '0'; }
+               else return c == 'R' && n >= 20 ? n : dflt;
+          }
+     }
+     return dflt;
+}
+
 main( int argc, char *argv[] )
 {
      int   i, t, tt = 1, tb = 1;
@@ -839,6 +880,11 @@ main( int argc, char *argv[] )
      fclose( f );
      ReadIni();
 
+     if ( NarrowMenu[ 0 ] && Columns() < MinWidth )
+     {
+          MenuFunction( 2, NarrowMenu );
+          return 0;
+     }
      if ( argc > 1 && !strcmpl( argv[ 1 ], "CATS" ) ) { RunCats();  goto done; }
      if ( argc > 2 && !strcmpl( argv[ 1 ], "CAT" ) )
      {

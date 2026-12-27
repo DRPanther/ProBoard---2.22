@@ -20,16 +20,16 @@
 ;   \x## = a character by its hex code (control codes, a quote).
 
 [Menu]
-Prompt    = "File \7#@<CURFILEAREA#>@ \7[\6@<CURFILEAREA>@\7]> "
+Prompt    = "Select (^?^ for list of global commands) : "
 Color     = 7
-Highlight = 71
+Highlight = 3
 Attr      = 0
 RIP       = ""
 
 [Items]
 #1    40   7 "FILES" ";" terminals=255
 #0     0   0 "" "" terminals=255
-A     54   6 "*" ";" level=1-0 terminals=255
+C     54   6 "*" ";" level=1-0 terminals=255
 F     31   6 "@<CURFILEAREA#>@" ";" terminals=255
 K     35   6 "*" ";" terminals=255
 D     32   6 "@<CURFILEAREA#>@" ";" level=1-0 terminals=255
@@ -37,5 +37,4 @@ N     36   6 "*" ";" terminals=255
 U     33   6 "" ";" terminals=255
 $     37   6 "* -C" ";" terminals=255
 V     34   6 "@<CURFILEAREA#>@" ";" terminals=255
-T      5   6 "TOPFILES" ";" terminals=255
--      3   6 "" ";" terminals=255
+T     60   6 "TOPFILES 10" ";" terminals=255

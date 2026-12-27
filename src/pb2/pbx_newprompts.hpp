@@ -442,9 +442,16 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 812, "ASK_YES_BAR", 7, 15, 0, 2, "", "" },   /* Yes / No as a bar (Mystic 316): Yes picked.  Empty: prompts 010 / 011 */
    { 813, "ASK_NO_BAR", 7, 15, 0, 2, "", "" },    /* ... No picked (Mystic 317) */
    { 808, "NS_KEYS", 7, 15, 15, 1, "RC", "|CR|07[|15R|07]eply, [|15C|07]hat or [|15Enter|07] to go on: |15" },   /* under 472; Enter always goes on */
+   { 814, "AV_HEAD", 7, 15, 0, 0, "", "|15View what is in a file|08 - |07pick a file area|CR|08|$D77Ä" },   /* 814-820: menu function 34 */
+   { 815, "AV_AREA", 7, 15, 0, 0, "", " |14|$L04|&1  |07|&2" },
+   { 816, "AV_AREA_BAR", 7, 15, 0, 0, "", "|17 |14|$L04|&1  |15|&2 |16" },
+   { 817, "AV_AREAS_FOOT", 7, 15, 0, 0, "", "|08[|15Enter|08] |07Open  |08[|15/|08] |07Type a name  |08[|15Esc|08] |07Back  |15|&1" },
+   { 818, "AV_FILES_FOOT", 7, 15, 0, 0, "", "|08[|15Enter|08] |07View  |08[|15/|08] |07Find  |08[|15Esc|08] |07Back" },
+   { 819, "AV_ASK_AREA", 7, 15, 15, 1, "", "|CR|09Number |08(|15?|08=|07list|08, |15/|08=|07type a name|08, |15Enter|08=|07back|08)|07: |15" },
+   { 820, "AV_FIND", 7, 15, 15, 1, "", "|07Find: |15" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 814;                  /* 0 .. 813: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 821;                  /* 0 .. 820: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

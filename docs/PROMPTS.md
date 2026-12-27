@@ -355,3 +355,10 @@ screen, month names, and what add-ons print (they have their own settings).
 | 812 | ASK_YES_BAR | Yes/No questions as a lightbar: the text while Yes is picked (Mystic's 316). Both 812 and 813 empty (the default): prompts 010 / 011. Both have to be the same width; `\|ANname\|` in it makes it move |
 | 813 | ASK_NO_BAR | the same while No is picked (Mystic's 317) |
 | 811 | MA_ASK | under the list; a theme's screen SA_ASK goes first |
+| 814 | AV_HEAD | menu function 34 (view an archive): over the file areas |
+| 815 | AV_AREA | a file area: \|&1 number, \|&2 name |
+| 816 | AV_AREA_BAR | the same under the bar |
+| 817 | AV_AREAS_FOOT | under the areas; \|&1 what the caller typed to find one |
+| 818 | AV_FILES_FOOT | under the files of an area |
+| 819 | AV_ASK_AREA | the question for callers without ANSI |
+| 820 | AV_FIND | / in the files: what to look for |

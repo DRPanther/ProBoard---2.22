@@ -1,0 +1,23 @@
+[40m[2J[11C[0mлл[7Cлл[19C[1;30mмллллм    мллллм    мллллм
+[11C[0mллпппппп ллппппппппппппппп   [1;30mллп  плл  ллп  плл  ллп  плл
+[11C[0mлл ппплм лл лмлпп пп млппп[8C[1;30mмлл[7Cмлл[7Cмлл
+[11C[0mлл  ммлл лл лл    лл плмм[7C[1;30mмллп[6Cмллп[6Cмллп
+[11C[0mлл    лл лл лл    лл[5Cл[6C[1;30mпп[8Cпп[8Cпп
+[11C[0mлл мммлп лл лл    лл ммммп[6C[1;30mлл[8Cлл[8Cлл
+[11CФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФ
+  [32mлллл[31mлллл   [0mThe objective of the Tetris game is to keep playing as  [1;36mлллл[35mлллл
+    [32mлллл[31mлл  [0mlong as possible. Blocks of different shapes are dropped [1;36mлл[35mлллл
+[8C[31mлл    [0mfrom the top of the playing field, and by moving and   [1;36mлл
+[15C[0mrotating them you have to try to completely fill a
+[15Chorizontal line. If you fill such a line, it will
+[8C[1mлл[17C[0mdisappear from the field.[17C[1mлл
+[6Cлллл[6C[0mThe game ends when there is no more room in the[6C[1mлллл
+[8Cлл[15C[0mfield to drop the next block.[15C[1mлл
+
+[17C[0mFor each dropped block, you score 20 points.
+[8C[1;36mлл [0mFor each complete horizontal line, you score 100 points.  [1;31mлл
+    [35mлллл[36mлл   [0mThere may be bonuses for dropping blocks yourself or    [1;31mлл[32mлллл
+  [35mлллл[36mлллл[8C[0mfor completing more than one line at once.[9C[1;31mлллл[32mлллл
+[11C[30mФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФФ
+
+[28C[0mHit [1;47mн[0;30;47mENTER[1mо[1C[0mto continue[0m[255D
