@@ -192,6 +192,7 @@ fossilio::readkey()
       {
          external=0;
          pbx_anim_key();
+         timer.clearinactivity();          // PB-X: any key, wherever it is read
          return (byte)key;
       }
    }
@@ -262,6 +263,7 @@ fossilio::readkey()
    {
       external = 1;
       pbx_anim_key();
+      timer.clearinactivity();             // PB-X
       return fos_getch(port);
    }
    pbx_anim_tick();                  // PB-X: |AN..| prompts

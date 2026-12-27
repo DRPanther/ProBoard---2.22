@@ -621,6 +621,7 @@ execute_function(MenuItem *item)
       return;
    }
    (*menufunctions[item->function])(data);
+   timer.clearinactivity();                       // PB-X: back from another system, a door ...: the caller wasn't idle
 }
 
 

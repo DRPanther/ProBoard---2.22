@@ -45,7 +45,7 @@ struct MailItem
    char type = 'P';                 /* E I N P */
    std::string who, subj, date;
    bool fresh = false;
-   long sortKey = 0;
+   long long sortKey = 0;                        /* yyyymmddhhmm: more than 32 bits (long on Windows) */
 };
 
 std::string lowerS(std::string s) { for(char& c : s) c = char(tolower((unsigned char)c)); return s; }
@@ -151,8 +151,8 @@ std::vector<MailItem> collect(bool sent)
          it.subj = m.subj;
          it.date = fmtDate(m.postDate);
          it.fresh = !sent && !(m.attr & MSGATTR_RECEIVED);
-         it.sortKey = long(m.postDate.year()) * 100000000L + long(m.postDate[1]) * 1000000L + long(m.postDate[0]) * 10000L
-                    + long(m.postTime[0]) * 100L + long(m.postTime[1]);
+         it.sortKey = (long long)(m.postDate.year()) * 100000000LL + (long long)(m.postDate[1]) * 1000000LL + (long long)(m.postDate[0]) * 10000LL
+                    + (long long)(m.postTime[0]) * 100LL + (long long)(m.postTime[1]);
          v.push_back(it);
       }
    }
