@@ -130,6 +130,23 @@ F=$(grep -l "X-Env-To: <cap@home.example>" relay/*.eml | tail -1)
 TOK=$(sed -n 's/^X-Env-From: <reply-\([0-9a-f]*\)@test.bbs>/\1/p' "$F")
 [ -n "$TOK" ] || fail "reply token"
 grep -q "attachment; filename=\"note.txt\"" "$F" || fail "attachment forwarded"
+# other message numbers (a base made anew): nothing goes twice, and the answer still finds its message
+renumber() { python3 - "$1" <<'PY'
+import glob, struct, sys
+s = int(sys.argv[1])
+for p in glob.glob('pb/**/*.[Jj][Hh][Rr]', recursive=True):
+    h = bytearray(open(p, 'rb').read()); q = 1024
+    b = struct.unpack_from('<I', h, 20)[0]; struct.pack_into('<I', h, 20, b + s)
+    while q + 76 <= len(h):
+        assert h[q:q+4] == b'JAM\0'
+        n = struct.unpack_from('<I', h, q + 48)[0]; struct.pack_into('<I', h, q + 48, n + s)
+        q += 76 + struct.unpack_from('<I', h, q + 8)[0]
+    open(p, 'wb').write(h)
+PY
+}
+cp pb/MAIL/FORWARD.PTR ptr.keep; renumber 40
+"$MAIL" -D"$D/pb" forward > fw3.txt 2>&1; cat fw3.txt pb/MAIL/FORWARD.PTR
+grep -q "0 message(s) forwarded" fw3.txt || fail "forwarded twice after a renumbering"
 # the user's answer comes back through the catch-all and goes on to Ann
 python3 "$HERE/make_inbox.py" imap/INBOX reply $TOK cap@home.example 10
 python3 "$HERE/make_inbox.py" imap/INBOX reply $TOK intruder@evil.example 11
@@ -146,6 +163,7 @@ t = m.get_payload(decode=True).decode()
 assert 'My answer from home.' in t and 'original text' not in t, t
 assert m['In-Reply-To'] == '<fwd2@example.com>', m['In-Reply-To']
 PY
+renumber -40; cp ptr.keep pb/MAIL/FORWARD.PTR
 $C imap $SP $PP || fail imap
 python3 "$HERE/jmap_client.py" $JMAPS $JMAPP || fail jmap
 sleep 2

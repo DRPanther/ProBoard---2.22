@@ -29,7 +29,42 @@
 void pbx_ftn_signal(const char *name);                /* msg.cpp */
 static const char *PREFIX = "reply-";
 
-struct Token { std::string user; char kind = 'L'; int area = 0; long num = 0; long created = 0; };
+struct Token { std::string user; char kind = 'L'; int area = 0; long num = 0; long created = 0; unsigned long id = 0; };
+
+void mail_load_bbs(Message&, BbsMail&);              /* mailcore.cpp */
+
+/* which message it is: its MSGID, names and dates.  A number alone isn't enough:
+   the base can be made anew, and area numbers move when areas are inserted */
+static unsigned long
+msgIdent(const Message& msg, const BbsMail& m)
+{
+   std::string s = m.kludge("MSGID") + "|" + m.from + "|" + m.to + "|" + m.subj + "|" + std::to_string((long long)m.when) + "|" + std::to_string(msg.arrived);
+   if(m.kludge("MSGID").empty()) for(const std::string& l : m.text) s += "\r" + l;
+   unsigned long c = crc32_of(s) & 0xFFFFFFFFUL;
+   return c ? c : 1;
+}
+static bool                                           /* false: not there or another message */
+isMsg(int area, long num, unsigned long id)
+{
+   Message msg;
+   if(num < 1 || !msg.read(num, area) || msg.num != num) return false;
+   BbsMail m;
+   mail_load_bbs(msg, m);
+   return msgIdent(msg, m) == id;
+}
+/* where message id is now: num in area, or somewhere else */
+static bool
+findMsg(int& area, long& num, unsigned long id)
+{
+   if(!id || isMsg(area, num, id)) return true;        /* 0: a token from before the ids */
+   for(int a : { g_mail.mailArea, g_mail.forwardNetmailArea })
+   {
+      MsgArea ma;
+      if(a < 1 || !ma.read(a) || !ma.msgBase) continue;
+      for(long n = ma.highMsg(), low = ma.lowMsg(); n >= low && n > 0; n--) if(isMsg(a, n, id)) { area = a; num = n; return true; }
+   }
+   return false;
+}
 
 static std::map<std::string, std::string>
 forwards()
@@ -63,10 +98,15 @@ loadTokens()
       char b[512];
       while(fgets(b, sizeof b, f))
       {
-         char tok[64], kind[4], user[64];
+         char tok[64], kind[4], user[96];
          int area; long num, created;
-         if(sscanf(b, "%63s %3s %d %ld %ld %63[^\n]", tok, kind, &area, &num, &created, user) == 6)
-            t[tok] = { user, kind[0], area, num, created };
+         if(sscanf(b, "%63s %3s %d %ld %ld %95[^\n]", tok, kind, &area, &num, &created, user) == 6)
+         {
+            unsigned long id = 0;
+            int skip = 0;
+            if(user[0] == '=' && sscanf(user, "=%lx %n", &id, &skip) != 1) id = 0;
+            t[tok] = { user + skip, kind[0], area, num, created, id };
+         }
       }
       fclose(f);
    }
@@ -81,8 +121,8 @@ saveTokens(const std::map<std::string, Token>& t)
    {
       for(auto& x : t)
          if(x.second.created >= cut)
-            fprintf(f, "%s %c %d %ld %ld %s\n", x.first.c_str(), x.second.kind, x.second.area, x.second.num,
-                    x.second.created, x.second.user.c_str());
+            fprintf(f, "%s %c %d %ld %ld =%08lx %s\n", x.first.c_str(), x.second.kind, x.second.area, x.second.num,
+                    x.second.created, x.second.id, x.second.user.c_str());
       fclose(f);
    }
 }
@@ -95,7 +135,7 @@ forward_is_reply_address(const std::string& a)
           l.compare(l.size() - g_mail.domain.size() - 1, std::string::npos, "@" + g_mail.domain) == 0;
 }
 
-/* new mail for users with forwarding: send a copy.  ptr file MAIL\FORWARD.PTR "<area> <last>" */
+/* new mail for users with forwarding: send a copy.  ptr file MAIL\FORWARD.PTR "<area> <last> <which message> <when it came>" */
 int
 forward_scan()
 {
@@ -103,33 +143,64 @@ forward_scan()
    if(fw.empty()) return 0;
    std::vector<int> areas = { g_mail.mailArea };
    if(g_mail.forwardNetmailArea > 0) areas.push_back(g_mail.forwardNetmailArea);
-   std::map<int, long> ptr;
+   struct Ptr { long last = 0; unsigned long id = 0, came = 0; };
+   std::map<int, Ptr> ptr, was;
    std::string pf = g_mail.workDir + "/FORWARD.PTR";
-   if(FILE *f = fopen(pf.c_str(), "rt")) { int a; long n; while(fscanf(f, "%d %ld", &a, &n) == 2) ptr[a] = n; fclose(f); }
+   if(FILE *f = fopen(pf.c_str(), "rt")) { char b[128]; while(fgets(b, sizeof b, f)) { int a; Ptr p; if(sscanf(b, "%d %ld %lx %lu", &a, &p.last, &p.id, &p.came) >= 2) was[a] = p; } fclose(f); }
    std::map<std::string, Token> tokens = loadTokens();
    std::mt19937 rng((unsigned)time(NULL) ^ (unsigned)(uintptr_t)&rng);
    int sent = 0;
    for(int area : areas)
    {
-      struct Job { BbsMail m; std::string to; };
+      struct Job { BbsMail m; std::string to; unsigned long id; };
       std::vector<Job> jobs;
       {
          std::lock_guard<std::mutex> g(g_pbLock);
          MsgArea ma;
          if(!ma.read(area) || !ma.msgBase) continue;
          long hi = ma.highMsg();
-         if(!ptr.count(area)) { ptr[area] = hi; continue; }          /* first time: nothing old */
-         for(long n = ptr[area] + 1; n > 0 && n <= hi; n++)
+         Ptr p;
+         bool known = was.count(area) != 0;
+         if(known) p = was[area];
+         if(p.id ? !isMsg(area, p.last, p.id) : p.last > hi)          /* the area has another number, or the base was made anew */
          {
-            ptr[area] = n;
+            known = false;
+            for(auto& x : was) if(x.second.id && isMsg(area, x.second.last, x.second.id)) { p = x.second; known = true; }
+            if(!known && p.came)                                      /* that message is gone: go on by the time they came */
+            {
+               long n = ma.lowMsg();
+               for(; n > 0 && n <= hi; n++) { Message x; if(x.read(n, area) && x.num == n && x.arrived > p.came) break; }
+               p.last = std::max(0L, n - 1);
+               known = true;
+               mail_log("forward: area %d: the last message isn't there any more, going on at #%ld", area, n);
+            }
+         }
+         auto here = [&](long n)                                       /* the newest message up to n */
+         {
+            p.last = n; p.id = p.came = 0;
+            for(long k = n, low = ma.lowMsg(); k >= low && k > 0; k--)
+            {
+               Message x;
+               if(!x.read(k, area) || x.num != k) continue;
+               BbsMail m;
+               mail_load_bbs(x, m);
+               p.last = k; p.id = msgIdent(x, m); p.came = x.arrived;
+               break;
+            }
+         };
+         if(!known) { here(hi); ptr[area] = p; continue; }             /* first time: nothing old */
+         const long from = p.last + 1;
+         here(hi);
+         ptr[area] = p;
+         for(long n = from; n > 0 && n <= hi; n++)
+         {
             Message msg;
             if(!msg.read(n, area) || (msg.attr & MSGATTR_DELETED)) continue;
             auto it = fw.find(lower(trim(msg.to)));
             if(it == fw.end() || !strcasecmp_pbx(trim(msg.from).c_str(), trim(msg.to).c_str())) continue;
             BbsMail m;
-            extern void mail_load_bbs(Message&, BbsMail&);
             mail_load_bbs(msg, m);
-            jobs.push_back({ m, it->second });
+            jobs.push_back({ m, it->second, msgIdent(msg, m) });
          }
          if(ma.msgBase) ma.msgBase->close();
       }
@@ -138,7 +209,7 @@ forward_scan()
          char tok[24];
          snprintf(tok, sizeof tok, "%08x%04x", unsigned(rng()), unsigned(rng() & 0xFFFF));
          Token t;
-         t.user = trim(j.m.to); t.area = area; t.num = j.m.num; t.created = long(time(NULL));
+         t.id = j.id; t.user = trim(j.m.to); t.area = area; t.num = j.m.num; t.created = long(time(NULL));
          t.kind = area != g_mail.mailArea ? 'N' : j.m.kludge("REPLYADDR").empty() ? 'L' : 'I';
          std::string from = std::string(PREFIX) + tok + "@" + g_mail.domain;
          const char *what = t.kind == 'N' ? "netmail" : t.kind == 'I' ? "email" : "BBS email";
@@ -160,7 +231,7 @@ forward_scan()
          else mail_log("!forward #%ld for %s: %s", j.m.num, t.user.c_str(), err.c_str());
       }
    }
-   if(FILE *f = fopen(pf.c_str(), "wt")) { for(auto& x : ptr) fprintf(f, "%d %ld\n", x.first, x.second); fclose(f); }
+   if(FILE *f = fopen(pf.c_str(), "wt")) { for(auto& x : ptr) fprintf(f, "%d %ld %08lx %lu\n", x.first, x.second.last, x.second.id, x.second.came); fclose(f); }
    saveTokens(tokens);
    return sent;
 }
@@ -211,8 +282,7 @@ forward_handle_reply(const std::vector<std::string>& lines, const std::string& r
    {
       std::lock_guard<std::mutex> g(g_pbLock);
       Message msg;
-      extern void mail_load_bbs(Message&, BbsMail&);
-      have = msg.read(t.num, t.area);
+      have = findMsg(t.area, t.num, t.id) && msg.read(t.num, t.area);
       if(have) mail_load_bbs(msg, orig);
    }
    if(!have) { mail_log("reply to %s: the original message is gone", rcpt.c_str()); return false; }
