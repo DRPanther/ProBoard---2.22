@@ -18,12 +18,6 @@ MsgArea::fEmpty(long r)
    return ma;
 }
 
-void
-MsgArea::fMove(long /*r1*/,long r2,_MsgArea& ma)
-{
-   ma.areaNum = r2+1;
-}
-
 _FileArea
 FileArea::fEmpty(long)
 {
@@ -33,20 +27,6 @@ FileArea::fEmpty(long)
 
    return fa;
 }
-
-
-static int
-MsgArea_sortfunc(_MsgArea& ma1,_MsgArea& ma2)
-{
-   return stricmp(ma2.name,ma1.name);
-}
-
-static int
-FileArea_sortfunc(_FileArea& fa1,_FileArea& fa2)
-{
-   return stricmp(fa2.name,fa1.name);
-}
-
 
 
 int Area::selected_start = -1;
@@ -73,7 +53,6 @@ MsgArea::MsgArea()
       df = new DynamicArrayFile<_MsgArea>(f);
 
       df->setEmptyFunc(fEmpty);
-      df->setMoveFunc(fMove);
 
       selStart(-1);
       selEnd(-1);
@@ -125,12 +104,6 @@ MsgArea::numAreas()
 }
 
 bool
-MsgArea::insert(int rec)
-{
-   return df->insert(rec-1);
-}
-
-bool
 MsgArea::remove(int rec)
 {
    return df->remove(rec-1);
@@ -141,18 +114,6 @@ dword
 MsgArea::crc()
 {
    return crc32(this,sizeof(_MsgArea));
-}
-
-bool
-MsgArea::sort(int from,int to)
-{
-   return df->sort(from,to,MsgArea_sortfunc);
-}
-
-bool
-MsgArea::move(int start,int end,int to)
-{
-   return df->move(start,end,to);
 }
 
 FileArea::FileArea()
@@ -221,12 +182,6 @@ FileArea::numAreas()
 }
 
 bool
-FileArea::insert(int rec)
-{
-   return df->insert(rec-1);
-}
-
-bool
 FileArea::remove(int rec)
 {
    return df->remove(rec-1);
@@ -238,15 +193,11 @@ FileArea::crc()
    return crc32(this,sizeof(_FileArea));
 }
 
-bool
-FileArea::sort(int from,int to)
+int
+newAreaNumber(Area& a, bool file)
 {
-   return df->sort(from,to,FileArea_sortfunc);
+   int n = a.numAreas();
+   if(n < (file ? MAX_FILEAREA : MAX_MSGAREA)) return n + 1;
+   for(int i = 1; i <= n; i++) if(a.read(i) && !(file ? ((FileArea&)a).name[0] : ((MsgArea&)a).name[0])) return i;
+   return 0;
 }
-
-bool
-FileArea::move(int start,int end,int to)
-{
-   return df->move(start,end,to);
-}
-

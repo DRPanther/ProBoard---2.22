@@ -11,16 +11,20 @@ setting. The list is made from the menus themselves, so new settings are in it.
 | Key | Does |
 |---|---|
 | Alt-F | show only the areas with this text in the name, data name, group or kind (empty = all) |
-| Alt-O | order: number, name, group and name, data name, kind and name |
+| Alt-O | order: own order, number, name, group and name, data name, kind and name |
 | Alt-N | unsubscribe from the echo (message areas) |
 
-Marking, inserting, moving and sorting the areas themselves work in the whole
-list by number. A deleted area leaves an empty record when others follow it, so
-the numbers of the other areas stay the same. Alt-A (Add) offers the first free
-number, and areas made for new echoes take it too; Enter on `<end>` and Ins don't. When
-numbers do change (insert, move, sort), AREAS.BBS, FILEECHO.BBS, the netmail,
-bad and dupes areas of FTN.INI and the email area of PBX.INI are changed too.
-Menus with an area number in their data are not.
+**An area keeps its number for good.** What callers chose, tagged files, menus,
+AREAS.BBS and the settings go by it, so nothing changes it and no new area gets
+the number of a deleted one (only when all 10000 are used, or when you type it at
+Alt-A).
+
+The list shows the areas in **your own order**, which is kept apart from the numbers
+(`MSGORDER.PBX`, `FILORDER.PBX` in DATA; without them: by number). Ins makes a new area
+at that place in the list, Alt-M moves the marked areas to where the bar is and Alt-S
+sorts them by name: only the order changes. New areas from echoes and Alt-A come
+last. Scans, file lists and "next area" (`/M=+`, `/F=+`) follow this order; the lists
+callers pick from stay sorted by name. A new area without a name isn't made.
 
 ## Unsubscribe
 

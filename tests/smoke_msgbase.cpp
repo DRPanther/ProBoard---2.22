@@ -20,6 +20,9 @@
 
 #include "proboard.hpp"
 #include "session.hpp"
+#include "pbx_areaorder.hpp"
+#include "pbx_orderfile.hpp"
+#include <vector>
 
 long post_message(char *from, char *to, char *subj, int area, int pvt);
 
@@ -231,6 +234,12 @@ main(int argc, char **argv)
       CHECK(t != NULL);
       if(t) fclose(t);
    }
+
+   /* the areas in the sysop's own order (pbxcfg): the numbers stay, scans and "next area" follow it */
+   CHECK(pbx_areas_in_order(false) == (std::vector<int>{ 1, 2, 3, 4 }) && pbx_area_next(false, 2, 1) == 3);
+   CHECK(pbx_order_save(sys.c_str(), false, { 3, 1, 4 }, {}));
+   CHECK(pbx_areas_in_order(false) == (std::vector<int>{ 3, 1, 4, 2 }));
+   CHECK(pbx_area_next(false, 1, 1) == 4 && pbx_area_next(false, 2, 1) == 3 && pbx_area_next(false, 3, -1) == 2 && pbx_area_next(false, 77, 1) == 3);
 
    printf(failures ? "smoke_msgbase: %d FAILED\n" : "smoke_msgbase: PASSED\n", failures);
    return failures ? 1 : 0;

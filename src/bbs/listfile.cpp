@@ -17,6 +17,7 @@
 #include "pbx_upload.hpp"
 #include "pbx_callerset.hpp"
 #include "pbx_prompt.hpp"
+#include "pbx_areaorder.hpp"
 
 static char *valid="ABCDEFGHIJKLMNOPQRSTUVWXYZ_1234567890#$";
 
@@ -356,7 +357,7 @@ show_tags(BitArray& arealist, int group)
    std::map<std::string,int> n;
    FileArea fa;
    char line[500];
-   for(int z=1 ; z<=FileArea::highAreaNum() ; z++)
+   for(int z : pbx_areas_in_order(true))
    {
       if(!arealist[z] || !fa.read(z) || !check_access(fa.level,fa.flags,fa.flagsNot)) continue;
       if(group && !fa.allGroups && fa.groups[0] != group && fa.groups[1] != group && fa.groups[2] != group && fa.groups[3] != group) continue;
@@ -446,8 +447,9 @@ keyword_search(char *data)
    bool interrupted = FALSE;
    int prev_arealen = 1;
 
-   for(int z=1 ; z<=FileArea::highAreaNum() && !interrupted; z++)
+   for(int z : pbx_areas_in_order(true))
    {
+      if(interrupted) break;
       bool linefeed = TRUE;
 
       if(!arealist[z] || !fa.read(z) || !check_access(fa.level,fa.flags,fa.flagsNot)) continue;
@@ -611,13 +613,9 @@ void new_files( char *data )
      int   prev_arealen  =  1;
 
 
-     for ( int z = 1;  
-           
-           z <= FileArea::highAreaNum()  &&  
-           ! interrupted;  
-           
-           z++ )
+     for ( int z : pbx_areas_in_order( true ) )
      {
+          if ( interrupted ) break;
           bool linefeed = TRUE;
 
 
@@ -863,8 +861,9 @@ filename_search(char *data)
    io.more_func = filelist_more;
    clear_tags();
 
-   for(int z=1 ; z<=FileArea::highAreaNum() && !interrupted ; z++)
+   for(int z : pbx_areas_in_order(true))
    {
+      if(interrupted) break;
       bool linefeed = TRUE;
 
       if(!arealist[z] || !fa.read(z) || !check_access(fa.level,fa.flags,fa.flagsNot)) continue;

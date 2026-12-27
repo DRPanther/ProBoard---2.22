@@ -1183,8 +1183,8 @@ int
 newMsgArea(const std::string& g)
 {
    MsgArea ma;
-   int n = ma.numAreas() + 1;
-   for(int i = 1; i <= ma.numAreas(); i++) if(ma.read(i) && !ma.name[0]) { n = i; break; }
+   int n = newAreaNumber(ma, false);
+   if(!n) return 0;
 
    uint8_t fmt = defaultMsgFormat();
    uint16_t hb = 0;

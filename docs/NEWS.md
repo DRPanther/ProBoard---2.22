@@ -88,7 +88,7 @@ group shows when any word matches.  Groups with a `\xFE` are linked.
 
 **Space** on an untagged group asks:
 
-* **Create a new message base** - the first free area number, name = the
+* **Create a new message base** - a new area number, name = the
   group, kind **Newsgroup**, format = PB-X Settings "Default msg format"
   (PBX.INI `[Messages] DefaultFormat`, Hudson / Squish / MSG / JAM, default
   JAM), path = the message path + the group name, read and write level 10.

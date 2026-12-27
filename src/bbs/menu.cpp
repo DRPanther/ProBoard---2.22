@@ -26,6 +26,7 @@ static int pbx_run_menu_key(const char *menu, const std::string& key);
 #include "session.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_msgc.hpp"
+#include "pbx_areaorder.hpp"
 
 
 /* PB-X: the answer to the last Yes/No question (function 79, like Mystic's
@@ -234,29 +235,15 @@ gotomenu(char *data)
        switch(toupper(param[i][1]))
          {
           case 'M': {
-                     MsgArea ma;
-
                      if(param[i][3]=='+')
                        {
-                        for(int i=user.msgArea+1;i<=user.msgArea+MsgArea::highAreaNum();i++)
-                          {
-                           int area = ((i-1)%MsgArea::highAreaNum())+1;
-                           if(!ma.read(area) || !check_access(ma.readLevel,ma.readFlags,ma.readFlagsNot)) continue;
-                           user.msgArea = area;
-                           break;
-                          }
+                        if(int area = pbx_area_next(false, user.msgArea, 1)) user.msgArea = area;
                         break;
                        }
 
                      if(param[i][3]=='-')
                        {
-                        for(int i=user.msgArea+MsgArea::highAreaNum()-1;i>=user.msgArea;i--)
-                          {
-                           int area = ((i-1)%MsgArea::highAreaNum())+1;
-                           if(!ma.read(area) || !check_access(ma.readLevel,ma.readFlags,ma.readFlagsNot)) continue;
-                           user.msgArea = area;
-                           break;
-                          }
+                        if(int area = pbx_area_next(false, user.msgArea, -1)) user.msgArea = area;
                         break;
                        }
 
@@ -264,29 +251,15 @@ gotomenu(char *data)
                      break;
                     }
           case 'F': {
-                     FileArea fa;
-
                      if(param[i][3]=='+')
                        {
-                        for(int i=user.fileArea+1;i<=user.fileArea+FileArea::highAreaNum();i++)
-                          {
-                           int area = ((i-1)%FileArea::highAreaNum())+1;
-                           if(!fa.read(area) || !check_access(fa.level,fa.flags,fa.flagsNot)) continue;
-                           user.fileArea = area;
-                           break;
-                          }
+                        if(int area = pbx_area_next(true, user.fileArea, 1)) user.fileArea = area;
                         break;
                        }
 
                      if(param[i][3]=='-')
                        {
-                        for(int i=user.fileArea+FileArea::highAreaNum()-1;i>=user.fileArea;i--)
-                          {
-                           int area = ((i-1)%FileArea::highAreaNum())+1;
-                           if(!fa.read(area) || !check_access(fa.level,fa.flags,fa.flagsNot)) continue;
-                           user.fileArea = area;
-                           break;
-                          }
+                        if(int area = pbx_area_next(true, user.fileArea, -1)) user.fileArea = area;
                         break;
                        }
 

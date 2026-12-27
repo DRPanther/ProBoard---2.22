@@ -1,6 +1,7 @@
 #define Use_MsgBase
 
 #include "proboard.hpp"
+#include "pbx_areaorder.hpp"
 
 MarkedMsgList::MarkedMsgList()
 {
@@ -71,15 +72,7 @@ get_new_msgs(MarkedMsgList& marked,int area)
 
  io << ' ';
 
- int start = 1;
- int end   = 1000;
-
- if(area)
- {
-   start = end = area;
- }
-
- for(int i=start ; i <= end ; i++)
+ for(int i : area ? std::vector<int>{ area } : pbx_areas_in_order(false))
    {
     if(   (area && area != i)
        || (!user.combinedBoards.connected(i) && !area)

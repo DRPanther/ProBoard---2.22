@@ -293,7 +293,7 @@ void pbx_mc_area_index(const std::string& style)
       io << (char *)str(16, "").c_str();
       std::vector<AreaRow> rows;
       std::map<int, std::vector<AreaRow>> byGroup;
-      for(int a = 1; a <= MsgArea::highAreaNum(); a++)
+      for(int a : pbx_areas_in_order(false))
       {
          MsgArea ma;
          if(!ma.read(a) || !pbx_mc_can_read(ma)) continue;

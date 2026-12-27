@@ -189,7 +189,8 @@ ftn_new_echo(FtnConfig& c, const FtnLink& l, const S& tag0, const Log& log, bool
    }
    if(!area)
    {
-      area = empty ? empty : n + 1;
+      area = n < 10000 ? n + 1 : empty;             /* a number that no area had: what callers chose goes by it */
+      if(!area) { log("!no area for " + tag + ": 10000 areas already"); return nullptr; }
       _MsgArea a;
       memset((void *)&a, 0, sizeof a);
       a.areaNum = uint16_t(area);
@@ -252,7 +253,8 @@ ftn_new_fileecho(FtnConfig& c, const FtnLink& l, const S& tag0, const S& desc, c
    }
    if(!area)
    {
-      area = empty ? empty : n + 1;
+      area = n < 10000 ? n + 1 : empty;             /* a number that no area had: what callers chose goes by it */
+      if(!area) { log("!no area for " + tag + ": 10000 areas already"); return nullptr; }
       _FileArea a;
       memset((void *)&a, 0, sizeof a);
       fill(a.name, sizeof a.name, desc.empty() ? tag : desc);

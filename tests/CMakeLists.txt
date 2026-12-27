@@ -210,3 +210,7 @@ add_test(NAME smoke_petscii COMMAND smoke_petscii)
 add_executable(smoke_netaddr smoke_netaddr.cpp)
 target_link_libraries(smoke_netaddr PRIVATE pb2)
 add_test(NAME smoke_netaddr COMMAND smoke_netaddr)
+add_executable(smoke_order smoke_order.cpp)          # the areas' own order
+target_include_directories(smoke_order PRIVATE ${CMAKE_SOURCE_DIR}/src/bbs/include)
+target_link_libraries(smoke_order PRIVATE pb2)
+add_test(NAME smoke_order COMMAND smoke_order ${CMAKE_CURRENT_BINARY_DIR})

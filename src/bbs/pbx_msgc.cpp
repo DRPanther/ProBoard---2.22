@@ -24,6 +24,7 @@
 #include <thread>
 #include <algorithm>
 #include "proboard.hpp"
+#include "pbx_areaorder.hpp"
 #include "pbx_prompt.hpp"
 void pbx_msggroup_screen();        /* setarea.cpp */
 #include "session.hpp"
@@ -932,7 +933,7 @@ bool pbx_mc_mandatory(MsgArea& ma) { return (ma.extra[sizeof ma.extra - 1] & 1) 
    quitting goes on to the next one (prompt 426 before each area) */
 static void doMandatory()
 {
-   for(int a = 1; a <= MsgArea::highAreaNum(); a++)
+   for(int a : pbx_areas_in_order(false))
    {
       Center c;
       if(!c.ma.read(a) || !pbx_mc_can_read(c.ma) || !pbx_mc_mandatory(c.ma)) continue;
@@ -964,7 +965,7 @@ static void doScan(int scope, bool toMeOnly, const std::string& search, const st
    bool any = false;
    int group = user.msgGroup;
    std::string find = lower(search);
-   for(int a = 1; a <= MsgArea::highAreaNum(); a++)
+   for(int a : pbx_areas_in_order(false))
    {
       if(only && std::find(only->begin(), only->end(), a) == only->end()) continue;
       Center c;

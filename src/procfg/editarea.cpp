@@ -9,18 +9,21 @@
 #include "procfg.hpp"
 #include "area.hpp"
 #include "netmail.hpp"
+#include "../bbs/include/pbx_orderfile.hpp"
 
 static void list_func(int i,int x,int y);
 
 Area *area;
 
 /* PB-X: the list is a view: the areas the filter lets through, in the chosen
-   order.  g_view[row] = area number - 1.  Marking, inserting, moving and the
-   physical sort work on the plain list only. */
-enum { ORD_NUMBER, ORD_NAME, ORD_GROUP, ORD_TAG, ORD_KIND, ORDERS };
-static const char *g_orders[ORDERS] = { "number", "name", "group, name", "data name", "kind, name" };
+   order.  g_view[row] = area number - 1.  Marking, inserting, moving and
+   sorting work in the whole list in our own order, and change that order only
+   (pbx_orderfile.hpp): an area keeps its number for good. */
+enum { ORD_OWN, ORD_NUMBER, ORD_NAME, ORD_GROUP, ORD_TAG, ORD_KIND, ORDERS };
+static const char *g_orders[ORDERS] = { "own order", "number", "name", "group, name", "data name", "kind, name" };
 static std::vector<int> g_view;
-static bool        g_plain = true;       /* every area, by number */
+static bool        g_plain = true;       /* every area, in our own order */
+static int         g_row;                /* the row list_func() draws, -9: no marks in this view */
 static int         g_order[2];           /* message, file: kept while pbxcfg runs */
 static std::string g_filter[2];
 
@@ -45,21 +48,49 @@ groupNames(int fa)
    return v;
 }
 
+static std::string
+areaName(int fa, int num)
+{
+   return area->read(num) ? (fa ? ((FileArea *)area)->name : ((MsgArea *)area)->name) : "";
+}
+
+/* the numbers of the areas, in our own order */
+static std::vector<int>
+ownOrder(int fa)
+{
+   std::vector<int> v;
+   for(int i = 1; i <= area->numAreas(); i++) if(!areaName(fa, i).empty()) v.push_back(i);
+   return pbx_order_apply(syspath, fa != 0, v);
+}
+
+static void
+saveOrder(int fa, const std::vector<int>& nums)
+{
+   std::vector<std::string> names;
+   for(int n : nums) names.push_back(areaName(fa, n));
+   if(pbx_order_save(syspath, fa != 0, nums, names)) return;
+   tsw_showfooter("The order can't be saved (DATA folder) - press a key", BAR_COLOR);
+   KB.get();
+}
+
 static void
 makeView(int fa)
 {
    static const char *kinds[] = { "Local", "NetMail", "EchoMail", "Pvt EchoMail", "QWK", "Newsgroup" };
    const std::string& flt = g_filter[fa];
    int order = g_order[fa], n = area->numAreas();
-   g_plain = flt.empty() && order == ORD_NUMBER;
+   g_plain = flt.empty() && order == ORD_OWN;
    g_view.clear();
-   if(g_plain) { for(int i = 0; i < n; i++) g_view.push_back(i); return; }
+   std::vector<int> nums;
+   if(order == ORD_OWN) nums = ownOrder(fa); else for(int i = 1; i <= n; i++) nums.push_back(i);
+   if(g_plain) { for(int a : nums) g_view.push_back(a - 1); return; }
    std::vector<std::string> gr = groupNames(fa);
    struct K { std::string a, b; int i; };
    std::vector<K> v;
-   for(int i = 0; i < n; i++)
+   for(int num : nums)
    {
-      if(!area->read(i + 1)) continue;
+      const int i = num - 1;
+      if(!area->read(num)) continue;
       std::string name, tag, kind;
       int g;
       if(fa) { FileArea *a = (FileArea *)area; name = a->name; tag = a->filepath; g = a->allGroups ? 0 : a->groups[0]; }
@@ -69,7 +100,7 @@ makeView(int fa)
          name = a->name; tag = a->tag; g = a->allGroups ? 0 : a->groups[0];
          kind = a->msgKind >= 0 && a->msgKind < 6 ? kinds[a->msgKind] : "";
       }
-      if(name.empty()) continue;                                /* empty records: the plain list shows them */
+      if(name.empty()) continue;                                /* the number of a deleted area */
       std::string gn = g > 0 && g < (int)gr.size() ? gr[g] : "";
       if(!flt.empty() && !hasText(name, flt) && !hasText(tag, flt) && !hasText(gn, flt) && !hasText(kind, flt) && flt != std::to_string(i + 1)) continue;
       K k;
@@ -80,7 +111,7 @@ makeView(int fa)
       if(order == ORD_KIND)  k.a = kind;
       v.push_back(k);
    }
-   if(order != ORD_NUMBER)
+   if(order != ORD_NUMBER && order != ORD_OWN)
       std::stable_sort(v.begin(), v.end(), [](const K& x, const K& y) {
          int c = stricmp((char *)x.a.c_str(), (char *)y.a.c_str());
          return c ? c < 0 : stricmp((char *)x.b.c_str(), (char *)y.b.c_str()) < 0; });
@@ -152,17 +183,12 @@ areaLeaves(int fa, int num)
    return 1;
 }
 
-/* The numbers of the other areas stay as they are (mail, menus, AREAS.BBS and
-   last-read marks go by them): only the last ones really go, others leave an
-   empty record, which the next new area uses. */
+/* An area that goes leaves an empty record, also the last one: no other area
+   gets its number (callers' selections, tagged files and menus go by it). */
 static void
 removeArea(int num)
 {
-   if(num < area->numAreas()) { area->clear(num); return; }
-   area->remove(num);
-   while(area->numAreas() > 0 && area->read(area->numAreas()) &&
-         !(dynamic_cast<FileArea *>(area) ? ((FileArea *)area)->name[0] : ((MsgArea *)area)->name[0]))
-      area->remove(area->numAreas());
+   area->clear(num);
 }
 
 void
@@ -216,6 +242,7 @@ edit_areas(int fa)
    }
 
    int choice = 0;
+   int freshNum = 0, freshRow = -1, had = 0;              /* PB-X: a new area: its number, its row (-1 = last), how many there were */
 
    bool reselect = TRUE;
 
@@ -256,7 +283,7 @@ edit_areas(int fa)
          {
             if(!g_plain && (sw.hotkey == ' ' || sw.hotkey == KEY_INS || sw.hotkey == KEY_ALTM || sw.hotkey == KEY_ALTS))
             {
-               tsw_showfooter("Only in the whole list by number (AltF: no filter, AltO: number) - press a key", BAR_COLOR);
+               tsw_showfooter("Only in the whole list in own order (AltF: no filter, AltO: own order) - press a key", BAR_COLOR);
                KB.get();
                continue;
             }
@@ -290,34 +317,34 @@ edit_areas(int fa)
             {
                case ' ':
                   {
-                     if(cur >= num_areas)
+                     if(row >= (int)g_view.size())
                         continue;
 
                      if(area->selStart() < 0)
                      {
-                        area->selStart(cur);
-                        area->selEnd  (cur);
+                        area->selStart(row);
+                        area->selEnd  (row);
                      }
                      else
                      {
-                        if(cur == area->selStart()-1)
+                        if(row == area->selStart()-1)
                         {
-                           area->selStart(cur);
+                           area->selStart(row);
                         }
                         else
-                        if(cur == area->selEnd()+1)
+                        if(row == area->selEnd()+1)
                         {
-                           area->selEnd(cur);
+                           area->selEnd(row);
                         }
                         else
-                        if(cur < area->selStart() || cur > area->selEnd())
+                        if(row < area->selStart() || row > area->selEnd())
                         {
-                           area->selStart(cur);
-                           area->selEnd  (cur);
+                           area->selStart(row);
+                           area->selEnd  (row);
                         }
                      }
 
-                     if(cur < num_areas-1)
+                     if(row < (int)g_view.size()-1)
                         KB.push(KEY_DN);
 
                      continue;
@@ -331,15 +358,16 @@ edit_areas(int fa)
                      continue;
                   }
 
-               case KEY_INS:
+               case KEY_INS:                                    // PB-X: a new area here in the list, with a number of its own
                   {
-                     net_numbers_before(fa != 0);
-                     area->insert(cur+1);
-                     net_numbers_after(fa != 0);
+                     freshNum = newAreaNumber(*area, fa != 0);
+                     if(!freshNum) { tsw_beep(); continue; }
+                     freshRow = row;
+                     had = num_areas;
+                     area->clear(freshNum);
                      num_areas = area->numAreas();
-                     (makeView(fa), sw.redefine(int(g_view.size()) + (g_plain ? 1 : 0)));
-
-                     continue;
+                     choice = freshNum - 1;
+                     break;
                   }
 
                case KEY_DEL:
@@ -349,11 +377,10 @@ edit_areas(int fa)
                         if(!ask_confirm("Delete all marked areas?"))
                            continue;
 
-                        bool all = true;
-                        for(int i = area->selEnd(); i >= area->selStart() && all; i--)
+                        for(int i = area->selStart(); i <= area->selEnd() && i < (int)g_view.size(); i++)
                         {
-                           if(!areaLeaves(fa, i + 1)) all = false;
-                           else removeArea(i + 1);
+                           if(!areaLeaves(fa, g_view[i] + 1)) break;
+                           removeArea(g_view[i] + 1);
                         }
 
                         area->selStart(-1);
@@ -384,12 +411,14 @@ edit_areas(int fa)
                      if(!ask_confirm("Clear all marked areas?"))
                         continue;
 
-                     for(int i=area->selStart();i<=area->selEnd();i++)
-                        area->clear(i+1);
+                     for(int i=area->selStart();i<=area->selEnd() && i < (int)g_view.size();i++)
+                        area->clear(g_view[i]+1);
+                     area->selStart(-1);
+                     area->selEnd(-1);
                   }
                   else
                   {
-                     if(num_areas < 1 || !area->read(cur+1))
+                     if(cur >= num_areas || !area->read(cur+1))
                      {
                         tsw_beep();
                         continue;
@@ -402,35 +431,37 @@ edit_areas(int fa)
                   continue;
                }
 
-               case KEY_ALTS:
+               case KEY_ALTS:                                   // PB-X: only the order changes, never a number
                {
-                  ShowBusy("Sorting Areas");
-
-                  if(area->selStart() >= 0 && (area->selEnd()-area->selStart()))
+                  if(area->selStart() >= 0 && area->selEnd() > area->selStart() && area->selEnd() < (int)g_view.size())
                   {
-                     net_numbers_before(fa != 0);
-                     area->sort(area->selStart(),area->selEnd());
-                     net_numbers_after(fa != 0);
+                     std::vector<int> v = ownOrder(fa);
+                     std::stable_sort(v.begin() + area->selStart(), v.begin() + area->selEnd() + 1, [fa](int x, int y) {
+                        return stricmp((char *)areaName(fa, x).c_str(), (char *)areaName(fa, y).c_str()) < 0; });
+                     saveOrder(fa, v);
+                     makeView(fa);
+                     sw.redefine(int(g_view.size()) + 1);
                   }
-
-                  HideBusy();
+                  else tsw_beep();
 
                   continue;
                }
 
                case KEY_ALTM:
                {
-                  ShowBusy("Moving Areas");
-
-                  if(area->selStart() >= 0)
+                  const int from = area->selStart(), to = area->selEnd();
+                  if(from >= 0 && to < (int)g_view.size() && (row < from || row > to))
                   {
-                     net_numbers_before(fa != 0);
-                     if(!area->move(area->selStart(),area->selEnd(),cur))
-                        tsw_beep();
-                     net_numbers_after(fa != 0);
+                     std::vector<int> v = ownOrder(fa), m(v.begin() + from, v.begin() + to + 1);
+                     v.erase(v.begin() + from, v.begin() + to + 1);
+                     const int at = std::min(row > to ? row - int(m.size()) : row, int(v.size()));
+                     v.insert(v.begin() + at, m.begin(), m.end());
+                     saveOrder(fa, v);
+                     makeView(fa);
+                     sw.redefine(int(g_view.size()) + 1);
+                     sw.current = at;
                   }
-
-                  HideBusy();
+                  else tsw_beep();
 
                   area->selStart(-1);
                   area->selEnd  (-1);
@@ -450,9 +481,7 @@ edit_areas(int fa)
                case '9': KB.push((KEY)(char)sw.hotkey);
                case KEY_ALTA:
                   {
-                     int newareanum = num_areas+1;
-                     for(int i = 1; i <= num_areas; i++)           // PB-X: the first number that is free
-                        if(area->read(i) && !(fa ? ((FileArea *)area)->name[0] : ((MsgArea *)area)->name[0])) { newareanum = i; break; }
+                     int newareanum = newAreaNumber(*area, fa != 0);     // PB-X: a number no area had
 
                      Window w( 10,
                                5,
@@ -477,34 +506,35 @@ edit_areas(int fa)
 
                      if(newareanum > MAX_MSGAREA || newareanum < 1) continue;
 
-                     if(newareanum > num_areas)
+                     if(areaName(fa, newareanum).empty())
                      {
-                        for(int i=num_areas+1;i<=newareanum;i++)
-                           area->clear(i);
-
-                        num_areas = newareanum;
-
-                        (makeView(fa), sw.redefine(int(g_view.size()) + (g_plain ? 1 : 0)));
+                        freshNum = newareanum;
+                        freshRow = -1;
+                        had = num_areas;
+                        if(newareanum > num_areas) area->clear(newareanum);
+                        num_areas = area->numAreas();
                      }
 
                      choice = newareanum - 1;
 
                      g_filter[fa].clear();                      // PB-X: a new area is seen in the whole list
-                     g_order[fa] = ORD_NUMBER;
+                     g_order[fa] = ORD_OWN;
                      makeView(fa);
-                     sw.redefine(num_areas + 1);
-                     sw.show(choice);
+                     sw.redefine(int(g_view.size()) + 1);
                   }
             }
          }
       }
 
-      if(g_plain && reselect && choice == num_areas)
+      if(g_plain && reselect && !freshNum && choice == num_areas)     /* Enter on <end> */
       {
-         area->clear(num_areas+1);
-         num_areas++;
-         makeView(fa);
-         sw.redefine(num_areas+1);
+         freshNum = newAreaNumber(*area, fa != 0);
+         if(!freshNum) { tsw_beep(); continue; }
+         freshRow = -1;
+         had = num_areas;
+         area->clear(freshNum);
+         num_areas = area->numAreas();
+         choice = freshNum - 1;
       }
 
       if(!area->read(choice+1))
@@ -518,10 +548,25 @@ edit_areas(int fa)
 
       KEY retval = area->edit();
 
-      if(crcvalue != area->crc())
+      if(crcvalue != area->crc() && !(freshNum && !(fa ? ((FileArea *)area)->name[0] : ((MsgArea *)area)->name[0])))
       {
          if(ask_save() == 0)
             area->write(choice+1);
+      }
+
+      if(freshNum)                                          // PB-X: no name, no area; else its place in the list
+      {
+         if(areaName(fa, freshNum).empty()) { while(area->numAreas() > had) area->remove(area->numAreas()); num_areas = area->numAreas(); }
+         else if(freshRow >= 0)
+         {
+            std::vector<int> v = ownOrder(fa);
+            v.erase(std::remove(v.begin(), v.end(), freshNum), v.end());
+            v.insert(v.begin() + std::min(freshRow, int(v.size())), freshNum);
+            saveOrder(fa, v);
+         }
+         freshNum = 0;
+         makeView(fa);
+         sw.redefine(int(g_view.size()) + (g_plain ? 1 : 0));
       }
 
       int row = 0;                                          // PB-X: up and down in the order of the list
@@ -879,7 +924,8 @@ FileArea::edit()
 static void
 list_func(int i,int x,int y)
 {
-   area->listFunc(i < (int)g_view.size() ? g_view[i] : i,x,y);
+   g_row = g_plain ? i : -9;
+   area->listFunc(i < (int)g_view.size() ? g_view[i] : area->numAreas(),x,y);
 }
 
 void
@@ -900,16 +946,16 @@ MsgArea::listFunc(int i,int x,int y)
 
    tsw_maputs(x,y,0x7F,ptr);
 
-   if(i == ma.selStart())
+   if(g_row == ma.selStart())
       tsw_maputs(x,y,0x7E,"Ú>");
 
-   if(i == ma.selEnd())
+   if(g_row == ma.selEnd())
       tsw_maputs(x,y,0x7E,"À>");
 
-   if(i == ma.selEnd() && i == ma.selStart())
+   if(g_row == ma.selEnd() && g_row == ma.selStart())
       tsw_maputs(x,y,0x7E,"Ä>");
 
-   if(i > ma.selStart() && i < ma.selEnd())
+   if(g_row > ma.selStart() && g_row < ma.selEnd())
       tsw_maputs(x,y,0x7F,"³");
 
    tsw_maputc(x+9,y,0x7F,'³');
@@ -934,16 +980,16 @@ FileArea::listFunc(int i,int x,int y)
 
    tsw_maputs(x,y,0x7F,ptr);
 
-   if(i == fa.selStart())
+   if(g_row == fa.selStart())
       tsw_maputs(x,y,0x7E,"Ú>");
 
-   if(i == fa.selEnd())
+   if(g_row == fa.selEnd())
       tsw_maputs(x,y,0x7E,"À>");
 
-   if(i == fa.selEnd() && i == fa.selStart())
+   if(g_row == fa.selEnd() && g_row == fa.selStart())
       tsw_maputs(x,y,0x7E,"Ä>");
 
-   if(i > fa.selStart() && i < fa.selEnd())
+   if(g_row > fa.selStart() && g_row < fa.selEnd())
       tsw_maputs(x,y,0x7E,"³");
 
    tsw_maputc(x+9,y,0x7F,'³');

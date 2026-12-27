@@ -18,6 +18,4 @@ void note(const char *title, const std::string& text);         /* a box; waits f
 int  net_unsubscribe(int area, const std::string& name, bool del);
 bool net_is_echo(int area);
 void net_area_gone(int area, bool file);                        /* out of AREAS.BBS / FILEECHO.BBS */
-void net_numbers_before(bool file);                              /* around insert / move / sort */
-void net_numbers_after(bool file);
 #endif

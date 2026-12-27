@@ -9,8 +9,7 @@ class Area
       virtual bool write(int)  = 0;
       virtual bool clear(int)  = 0;
 
-      virtual bool insert(int) = 0;
-      virtual bool remove(int) = 0;
+      virtual bool remove(int) = 0;      /* PB-X: only a new, empty one at the end: areas keep their numbers */
 
       virtual int  numAreas()  = 0;
 
@@ -33,9 +32,10 @@ class Area
       virtual void listFunc(int,int,int) = 0;
       virtual dword crc() = 0;
 
-      virtual bool sort(int,int) = 0;
-      virtual bool move(int,int,int) = 0;
    };
+
+/* the number for a new area: one that no area had (the first empty one only when all 10000 are used), 0 = full */
+int newAreaNumber(Area& a, bool file);
 
 
 class MsgArea : public _MsgArea , public Area
@@ -45,7 +45,6 @@ class MsgArea : public _MsgArea , public Area
       static int file_count;
 
       static _MsgArea fEmpty(long);
-      static void     fMove(long,long,_MsgArea&);
    public:
 
 
@@ -56,7 +55,6 @@ class MsgArea : public _MsgArea , public Area
       bool write(int);
       bool clear(int);
 
-      bool insert(int);
       bool remove(int);
 
       int  numAreas();
@@ -89,7 +87,6 @@ class FileArea : public _FileArea , public Area
       bool write(int);
       bool clear(int);
 
-      bool insert(int);
       bool remove(int);
 
       int  numAreas();
