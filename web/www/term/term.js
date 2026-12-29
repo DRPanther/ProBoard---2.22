@@ -3,6 +3,30 @@
 // telnet address come from the page (WEB\PAGES\term.html, data- of #wrap).
 (function () {
   'use strict';
+
+  // iCE colours: xterm.js has no iCE mode, so render the blink bit as a bright
+  // background (DOS/BBS convention).  Stateful; holds a split escape for the next chunk.
+  var iceBlink = false, iceBg = 0, icePending = '';
+  function iceReset() { iceBlink = false; iceBg = 0; icePending = ''; }
+  function iceColors(s) {
+    s = icePending + s; icePending = '';
+    var inc = /\x1b\[?[0-9;?]*$/.exec(s);
+    if (inc) { icePending = s.slice(inc.index); s = s.slice(0, inc.index); }
+    return s.replace(/\x1b\[([0-9;]*)m/g, function (_, p) {
+      var ps = p === '' ? ['0'] : p.split(';'), out = [];
+      for (var i = 0; i < ps.length; i++) {
+        var n = ps[i], num = +n;
+        if (n === '5' || n === '6') { iceBlink = true; if (iceBg) out.push('' + (iceBg + 60)); }
+        else if (n === '25') { iceBlink = false; if (iceBg) out.push('' + iceBg); }
+        else if (n === '0' || n === '') { iceBlink = false; iceBg = 0; out.push('0'); }
+        else if (num >= 40 && num <= 47) { iceBg = num; out.push(iceBlink ? '' + (num + 60) : n); }
+        else if (num >= 100 && num <= 107) { iceBg = num - 60; out.push(n); }
+        else if (num === 49) { iceBg = 0; out.push(n); }
+        else out.push(n);
+      }
+      return '\x1b[' + out.join(';') + 'm';
+    });
+  }
   var wrapEl = document.getElementById('wrap');
   var BBS = wrapEl.dataset.bbs || 'the BBS', TELNET = wrapEl.dataset.telnet || '';
   var EMBED = !document.documentElement.classList.contains('terminal');       // on another page (the front page)
@@ -177,7 +201,7 @@
   // ---------------------------------------------------------------- connect
   function connect() {
     hideBox();
-    term.reset();
+    term.reset(); iceReset();
     if (window.SSMedia) SSMedia.reset();
     term.write('\x1b[?25h');
     status('Connecting...');
@@ -186,7 +210,7 @@
     sentry = new Zmodem.Sentry({
       to_terminal: function (octets) {
         var o = window.SSMedia ? SSMedia.filter(octets) : octets;   // sound commands out
-        if (o.length) term.write(decode(formFeed(o)));
+        if (o.length) term.write(iceColors(decode(formFeed(o))));
       },
       sender: function (octets) { send(new Uint8Array(octets)); },
       on_retract: function () {},
