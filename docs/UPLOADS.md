@@ -41,6 +41,30 @@ ApproveLevel = 100
 FailedLevel  = 255
 ```
 
+## Mass upload
+
+Files that were copied into the folders of the file areas, not uploaded, are
+in no list yet. `SYSTOOLS\MASSUPLD.PY` (`tools/scripts/massupld.py`) finds
+them, scans them with ClamAV when it answers, takes the description from the
+archive (the rules above) and adds them to the area's list and to the index.
+Menu item, function 7: `python C:\PB\SYSTOOLS\MASSUPLD.PY -p`.
+
+| Option | |
+|---|---|
+| `-n` | only say what would be added |
+| `-f` | look in every folder; without it, only in folders that changed since the last run |
+| `-a12` | only area 12 |
+| `-p` | wait for a key at the end, for a menu |
+| `-D<dir>`, `-M<dir>=<folder>` | as for pbxd; pbxd's own `-M` also counts |
+
+Lists are only added to, and files are never changed, moved or deleted. A file
+newer than a minute waits for the next run, because it may still be being
+copied. An infected file is reported and stays out of the lists. Files named
+`*.bak`, `*.tmp`, `*.part`, `*.pre-*` and the like are passed over; more masks
+go in PBX.INI `[Uploads] MassIgnore`, with spaces between them. CD-ROM areas
+are left alone. The scanner command of pbxcfg isn't run. The log is
+`LOGS\MASSUPLD.LOG`.
+
 ## File search (menu function 35)
 
 The search looks in the file name and the whole description.
