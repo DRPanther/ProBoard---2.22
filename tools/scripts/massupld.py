@@ -26,6 +26,10 @@ IGNORE = ['files.bbs', 'files.pvt', 'descript.ion', 'thumbs.db', 'desktop.ini', 
           '*.crdownload', '*.pre-*', '*.bak']
 
 
+# PB-X opens files by the bytes in the lists, so names are kept in Windows' own character set (elsewhere: DOS)
+NAMES = 'mbcs' if os.name == 'nt' else 'cp437'
+
+
 def cstr(b):
     return b.split(b'\0')[0].decode('cp437').strip()
 
@@ -245,8 +249,8 @@ def listed(path):
     except FileNotFoundError: return set(), True
     s = set()
     for l in d.split(b'\n'):
-        if l[:1] == b'"': s.add(l[1:].split(b'"')[0].decode('cp437').upper())
-        elif l and l[0] > 32 and l[:1] not in b'-+|!;*': s.add(l.split()[0].decode('cp437').upper())
+        if l[:1] == b'"': s.add(l[1:].split(b'"')[0].decode(NAMES, 'replace').upper())
+        elif l and l[0] > 32 and l[:1] not in b'-+|!;*': s.add(l.split()[0].decode(NAMES, 'replace').upper())
     return s, not d or d.endswith(b'\n')
 
 
@@ -346,7 +350,7 @@ def main():
         for e in here:
             n = e.name
             if any(fnmatch.fnmatchcase(n.lower(), m) for m in ignore) \
-               or n.encode('cp437', 'replace').decode('cp437').upper() in have:
+               or n.encode(NAMES, 'replace').decode(NAMES, 'replace').upper() in have:
                 continue
             st = e.stat()
             if getattr(st, 'st_file_attributes', 0) & 6:          # hidden, system
@@ -356,7 +360,8 @@ def main():
                 say('area %d %s: %s was only just copied, next time' % (a, name, n)); continue
             if not st.st_size:
                 continue
-            try: n.encode('cp437')
+            try:
+                if n.encode(NAMES).decode(NAMES) != n: raise UnicodeEncodeError(NAMES, n, 0, 1, 'other letters')
             except UnicodeEncodeError:
                 say("area %d %s: %s has letters the lists can't hold: rename it" % (a, name, ascii(n))); failed += 1; again = True; continue
             new.append((n, st.st_size))
@@ -385,11 +390,11 @@ def main():
             d = description(p, ini)
             first = d[0].strip() if d and plain(d[0]).strip() else 'No description'
             shown = n if is83(n) and n[0] not in '-+|!;*' else '"' + n + '"'
-            text += ('%s  %s  %d [0] %s\r\n' % (shown, today, size, first)).encode('cp437', 'replace')
+            text += shown.encode(NAMES) + ('  %s  %d [0] %s\r\n' % (today, size, first)).encode('cp437', 'replace')
             for l in d[1:]:
                 text += (' ' * 31 + '| ' + l.rstrip() + '\r\n').encode('cp437', 'replace')
-            if is83(n): idx += n.upper().encode('cp437')[:12].ljust(13, b'\0') + struct.pack('<H', a)
-            else: lidx += ('%d\t%s\r\n' % (a, n)).encode('cp437')
+            if is83(n): idx += n.upper().encode(NAMES)[:12].ljust(13, b'\0') + struct.pack('<H', a)
+            else: lidx += ('%d\t%s\r\n' % (a, n)).encode(NAMES)
             done += 1
             say('area %d %s: %s  %s' % (a, name, n, first))
         if text and not dry:
