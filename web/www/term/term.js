@@ -30,6 +30,47 @@
   var wrapEl = document.getElementById('wrap');
   var BBS = wrapEl.dataset.bbs || 'the BBS', TELNET = wrapEl.dataset.telnet || '';
   var EMBED = !document.documentElement.classList.contains('terminal');       // on another page (the front page)
+  // SyncTERM detection handshake.  Doors (e.g. Gray Haven) probe the terminal
+  // before sending recorded sound and only send it to a SyncTERM/CTerm.  Answer
+  // the device-attribute and sound-capability queries as CTerm, and strip them
+  // so xterm.js doesn't also reply with its own identity.  media.js then plays
+  // the sound the door sends.  Only the exact query sequences are touched.
+  var hsPend = [];
+  function hsReset() { hsPend = []; }
+  function hsSend(str) {
+    var a = new Uint8Array(str.length);
+    for (var i = 0; i < str.length; i++) a[i] = str.charCodeAt(i) & 0xff;
+    send(a);
+  }
+  function handshake(bytes) {
+    if (!hsPend.length) {
+      var has = false;
+      for (var q = 0; q < bytes.length; q++) if (bytes[q] === 0x1b) { has = true; break; }
+      if (!has) return bytes;
+    }
+    var buf = hsPend.length ? hsPend.concat(Array.prototype.slice.call(bytes)) : Array.prototype.slice.call(bytes);
+    hsPend = [];
+    var out = [], i = 0, n = buf.length;
+    while (i < n) {
+      if (buf[i] !== 0x1b) { out.push(buf[i]); i++; continue; }
+      if (i + 1 >= n) { hsPend = buf.slice(i); break; }
+      if (buf[i + 1] !== 0x5b) { out.push(buf[i]); i++; continue; }
+      if (i + 2 >= n) { hsPend = buf.slice(i); break; }
+      var k = i + 2, f = buf[k];
+      if (f === 0x63) { hsSend('\x1b[=67;84;101;114;109;1;0c'); i = k + 1; continue; }   // ESC[c
+      if (f === 0x30 || f === 0x3c) {
+        if (k + 1 >= n) { hsPend = buf.slice(i); break; }
+        if (buf[k + 1] === 0x63) {
+          if (f === 0x3c) hsSend('\x1b[=7;100;0;1c');                 // ESC[<c  sound cap
+          else hsSend('\x1b[=67;84;101;114;109;1;0c');                // ESC[0c  CTerm id
+          i = k + 2; continue;
+        }
+      }
+      out.push(buf[i]); i++;
+    }
+    return new Uint8Array(out);
+  }
+
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   var HI = "\u00c7\u00fc\u00e9\u00e2\u00e4\u00e0\u00e5\u00e7\u00ea\u00eb\u00e8\u00ef\u00ee\u00ec\u00c4\u00c5\u00c9\u00e6\u00c6\u00f4\u00f6\u00f2\u00fb\u00f9\u00ff\u00d6\u00dc\u00a2\u00a3\u00a5\u20a7\u0192\u00e1\u00ed\u00f3\u00fa\u00f1\u00d1\u00aa\u00ba\u00bf\u2310\u00ac\u00bd\u00bc\u00a1\u00ab\u00bb\u2591\u2592\u2593\u2502\u2524\u2561\u2562\u2556\u2555\u2563\u2551\u2557\u255d\u255c\u255b\u2510\u2514\u2534\u252c\u251c\u2500\u253c\u255e\u255f\u255a\u2554\u2569\u2566\u2560\u2550\u256c\u2567\u2568\u2564\u2565\u2559\u2558\u2552\u2553\u256b\u256a\u2518\u250c\u2588\u2584\u258c\u2590\u2580\u03b1\u00df\u0393\u03c0\u03a3\u03c3\u00b5\u03c4\u03a6\u0398\u03a9\u03b4\u221e\u03c6\u03b5\u2229\u2261\u00b1\u2265\u2264\u2320\u2321\u00f7\u2248\u00b0\u2219\u00b7\u221a\u207f\u00b2\u25a0\u00a0";                                   // CP437 0x80-0xFF
   var DEC = new Array(256), ENC = {};
@@ -201,8 +242,8 @@
   // ---------------------------------------------------------------- connect
   function connect() {
     hideBox();
-    term.reset(); iceReset();
-    if (window.SSMedia) SSMedia.reset();
+    term.reset(); iceReset(); hsReset();
+    if (window.SSMedia) { SSMedia.reset(); if (SSMedia.setSend) SSMedia.setSend(send); }
     term.write('\x1b[?25h');
     status('Connecting...');
     ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/bbs?cols=' + COLS + '&rows=' + ROWS, ['binary']);
@@ -210,6 +251,7 @@
     sentry = new Zmodem.Sentry({
       to_terminal: function (octets) {
         var o = window.SSMedia ? SSMedia.filter(octets) : octets;   // sound commands out
+        o = handshake(o);                                           // SyncTERM detection replies
         if (o.length) term.write(iceColors(decode(formFeed(o))));
       },
       sender: function (octets) { send(new Uint8Array(octets)); },
